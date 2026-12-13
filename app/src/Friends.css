@@ -56,3 +56,12 @@
 @media (max-width: 640px) { .fr-input { font-size: 16px; } .fr-btn { min-height: 44px; } .fr-btn-sm { min-height: 40px; } }
 
 .fr-hint { margin-top: .75rem; font-size: 13px; color: var(--muted); }
+
+/* Toolbar: tabs on the left, round + on the right (matches Groups) */
+.fr-header { align-items: center; }
+.fr-tabs { display: flex; gap: .5rem; }
+.fr-tab { padding: .5rem 1rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.fr-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.fr-add-fab { width: 40px; height: 40px; flex: 0 0 auto; padding: 0; border: none; border-radius: 50%; background: var(--primary); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform .15s ease, background-color .15s ease; }
+.fr-add-fab:hover { background: var(--primary-hover); }
+.fr-add-fab.open { transform: rotate(45deg); }

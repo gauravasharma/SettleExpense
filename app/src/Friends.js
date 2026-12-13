@@ -14,6 +14,8 @@ const Friends = () => {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
+  const [tab, setTab] = useState('all');
 
   useEffect(() => {
     if (!user) return;
@@ -150,6 +152,12 @@ const Friends = () => {
   const totalOwedToYou = Object.values(balances).filter((b) => b > 0).reduce((a, b) => a + b, 0);
   const totalYouOwe = Object.values(balances).filter((b) => b < 0).reduce((a, b) => a + Math.abs(b), 0);
   const net = totalOwedToYou - totalYouOwe;
+  const balanceOf = (friend) => {
+    const data = friend.senderId === user.uid ? friend.receiverData : friend.senderData;
+    return balances[data.uid] || 0;
+  };
+  const unsettledCount = friends.filter((f) => balanceOf(f) !== 0).length;
+  const visibleFriends = tab === 'unsettled' ? friends.filter((f) => balanceOf(f) !== 0) : friends;
 
   const Person = ({ person }) => (
     <div className="fr-person">
@@ -169,8 +177,22 @@ const Friends = () => {
   return (
     <div>
       <div className="fr-header">
-        <h2 className="fr-title">Friends</h2>
-        <span className="fr-count">{friends.length} {friends.length === 1 ? 'friend' : 'friends'}</span>
+        <div className="fr-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'all'} className={`fr-tab ${tab === 'all' ? 'active' : ''}`} onClick={() => setTab('all')}>
+            All ({friends.length})
+          </button>
+          <button role="tab" aria-selected={tab === 'unsettled'} className={`fr-tab ${tab === 'unsettled' ? 'active' : ''}`} onClick={() => setTab('unsettled')}>
+            Unsettled ({unsettledCount})
+          </button>
+        </div>
+        <button
+          onClick={() => setShowAdd(!showAdd)}
+          className={`fr-add-fab ${showAdd ? 'open' : ''}`}
+          title={showAdd ? 'Close' : 'Add friend'}
+          aria-label={showAdd ? 'Close' : 'Add friend'}
+        >
+          +
+        </button>
       </div>
 
       <div className="fr-summary">
@@ -190,8 +212,8 @@ const Friends = () => {
         </div>
       </div>
 
+      {showAdd && (
       <section className="fr-section">
-        <h3 className="fr-section-title">Add a friend</h3>
         <div className="fr-form">
           <input
             className="fr-input"
@@ -201,6 +223,7 @@ const Friends = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search people by name or email"
             autoComplete="off"
+            autoFocus
           />
         </div>
 
@@ -231,17 +254,17 @@ const Friends = () => {
           </div>
         )}
       </section>
+      )}
 
       <section className="fr-section">
-        <h3 className="fr-section-title">Your friends</h3>
-        {friends.length === 0 ? (
+        {visibleFriends.length === 0 ? (
           <div className="fr-empty">
-            <div className="fr-empty-title">No friends yet</div>
-            <div>Search by email above to add your first friend.</div>
+            <div className="fr-empty-title">{friends.length === 0 ? 'No friends yet' : 'All settled up'}</div>
+            <div>{friends.length === 0 ? 'Tap + to add your first friend.' : 'Nobody owes anything right now.'}</div>
           </div>
         ) : (
           <ul className="fr-list">
-            {friends.map((friend) => {
+            {visibleFriends.map((friend) => {
               const friendData = friend.senderId === user.uid ? friend.receiverData : friend.senderData;
               const balance = balances[friendData.uid] || 0;
               return (
