@@ -7,17 +7,17 @@
 }
 
 .groups-title {
-  color: #333;
+  color: var(--text);
   margin: 0;
   font-size: 24px;
 }
 
 .groups-create-btn {
   padding: 0.75rem 1.5rem;
-  background-color: #4285f4;
+  background-color: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
@@ -25,20 +25,20 @@
 }
 
 .groups-create-btn:hover {
-  background-color: #3367d6;
+  background-color: var(--primary-hover);
 }
 
 .groups-form-section {
-  background-color: #f8f9fa;
+  background-color: var(--surface-2);
   padding: 1.5rem;
-  border-radius: 8px;
-  border: 1px solid #dee2e6;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
   margin-bottom: 2rem;
 }
 
 .groups-form-title {
   margin: 0 0 1rem 0;
-  color: #333;
+  color: var(--text);
   font-size: 18px;
 }
 
@@ -50,7 +50,7 @@
   display: block;
   margin-bottom: 0.5rem;
   font-weight: 500;
-  color: #333;
+  color: var(--text);
   font-size: 14px;
 }
 
@@ -58,8 +58,8 @@
 .groups-form-textarea {
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid #ced4da;
-  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   font-size: 14px;
   box-sizing: border-box;
 }
@@ -77,32 +77,32 @@
 
 .groups-submit-btn {
   padding: 0.75rem 1.5rem;
-  background-color: #28a745;
+  background-color: var(--positive);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
 }
 
 .groups-submit-btn:hover {
-  background-color: #218838;
+  background-color: var(--positive);
 }
 
 .groups-cancel-btn {
   padding: 0.75rem 1.5rem;
-  background-color: #6c757d;
+  background-color: var(--muted);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
 }
 
 .groups-cancel-btn:hover {
-  background-color: #5a6268;
+  background-color: var(--text);
 }
 
 .groups-list {
@@ -112,22 +112,22 @@
 }
 
 .groups-card {
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-  border: 1px solid #e9ecef;
+  background-color: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 10px rgba(15,23,42,0.08);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
 .groups-card-header {
   padding: 1.5rem;
-  background-color: #f8f9fa;
-  border-bottom: 1px solid #e9ecef;
+  background-color: var(--surface-2);
+  border-bottom: 1px solid var(--border);
 }
 
 .groups-card-title {
   margin: 0 0 0.5rem 0;
-  color: #333;
+  color: var(--text);
   font-size: 18px;
 }
 
@@ -136,7 +136,7 @@
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: #666;
+  color: var(--muted);
 }
 
 .groups-card-actions {
@@ -147,10 +147,10 @@
 
 .groups-expand-btn {
   padding: 0.5rem 1rem;
-  background-color: #17a2b8;
+  background-color: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
@@ -160,37 +160,37 @@
 }
 
 .groups-expand-btn:hover {
-  background-color: #138496;
+  background-color: var(--primary-hover);
 }
 
 .groups-add-expense-btn {
   padding: 0.5rem 1rem;
-  background-color: #fd7e14;
+  background-color: var(--accent);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
 }
 
 .groups-add-expense-btn:hover {
-  background-color: #e8590c;
+  background-color: var(--accent-hover);
 }
 
 .groups-add-member-btn {
   padding: 0.5rem 1rem;
-  background-color: #17a2b8;
+  background-color: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
 }
 
 .groups-add-member-btn:hover {
-  background-color: #138496;
+  background-color: var(--primary-hover);
 }
 
 .groups-card-content {
@@ -199,13 +199,13 @@
 
 .groups-card-description {
   margin: 0 0 1rem 0;
-  color: #666;
+  color: var(--muted);
   font-size: 14px;
 }
 
 .groups-section-title {
   margin: 1rem 0 0.5rem 0;
-  color: #666;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 600;
 }
@@ -221,9 +221,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem;
-  background-color: #f8f9fa;
-  border-radius: 4px;
-  border: 1px solid #e9ecef;
+  background-color: var(--surface-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
 }
 
 .groups-member-info {
@@ -247,18 +247,18 @@
 
 .groups-member-name {
   font-weight: 500;
-  color: #333;
+  color: var(--text);
   font-size: 13px;
 }
 
 .groups-member-role {
   font-size: 11px;
-  color: #999;
+  color: var(--faint);
 }
 
 .groups-member-email {
   font-size: 11px;
-  color: #666;
+  color: var(--muted);
 }
 
 .groups-member-stats {
@@ -268,25 +268,25 @@
 
 .groups-leave-btn {
   padding: 0.4rem 0.8rem;
-  background-color: #dc3545;
+  background-color: var(--negative);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
 }
 
 .groups-leave-btn:hover {
-  background-color: #c82333;
+  background-color: var(--negative);
 }
 
 .groups-expenses-section {
   margin-top: 1rem;
-  background-color: #f8f9fa;
+  background-color: var(--surface-2);
   padding: 1rem;
-  border-radius: 8px;
-  border: 1px solid #e9ecef;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
 }
 
 .groups-expenses-list {
@@ -300,9 +300,9 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem;
-  background-color: white;
+  background-color: var(--surface);
   border-radius: 6px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--border);
 }
 
 .groups-expense-info {
@@ -312,18 +312,18 @@
 .groups-expense-title {
   font-weight: 600;
   font-size: 14px;
-  color: #333;
+  color: var(--text);
   margin-bottom: 0.25rem;
 }
 
 .groups-expense-meta {
   font-size: 12px;
-  color: #666;
+  color: var(--muted);
 }
 
 .groups-expense-amount {
   font-weight: 600;
-  color: #333;
+  color: var(--text);
 }
 
 .groups-expense-actions {
@@ -333,45 +333,45 @@
 
 .groups-edit-btn {
   padding: 0.4rem 0.8rem;
-  background-color: #17a2b8;
+  background-color: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
 }
 
 .groups-edit-btn:hover {
-  background-color: #138496;
+  background-color: var(--primary-hover);
 }
 
 .groups-delete-btn {
   padding: 0.4rem 0.8rem;
-  background-color: #dc3545;
+  background-color: var(--negative);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
 }
 
 .groups-delete-btn:hover {
-  background-color: #c82333;
+  background-color: var(--negative);
 }
 
 .groups-balances-section {
   margin-top: 1rem;
-  background-color: #f1f3f5;
+  background-color: var(--surface-2);
   padding: 1rem;
-  border-radius: 8px;
-  border: 1px solid #dee2e6;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
 }
 
 .groups-balances-title {
   margin: 0 0 0.75rem 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
 }
 
@@ -383,20 +383,20 @@
 
 .groups-balance-item {
   padding: 0.75rem;
-  background-color: white;
+  background-color: var(--surface);
   border-radius: 6px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--border);
 }
 
 .groups-balance-text {
-  color: #333;
+  color: var(--text);
   font-weight: 600;
   font-size: 14px;
 }
 
 .groups-no-data {
   margin: 0;
-  color: #666;
+  color: var(--muted);
   font-size: 13px;
   text-align: center;
 }
@@ -682,7 +682,7 @@
 
 .groups-card-row-title .groups-card-title {
   margin: 0;
-  color: #333;
+  color: var(--text);
   font-size: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -693,7 +693,7 @@
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  color: #999;
+  color: var(--faint);
   font-size: 12px;
 }
 
@@ -709,7 +709,7 @@
   display: flex;
   gap: 0.75rem;
   align-items: center;
-  color: #6c757d;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -741,4 +741,147 @@
   .groups-card-row-actions {
     justify-content: flex-start;
   }
+}
+
+/* ---- Professional polish overrides ---- */
+.groups-title { font-size: 22px; font-weight: 700; }
+.groups-header { margin-bottom: 1.5rem; }
+.groups-create-btn, .groups-submit-btn, .groups-cancel-btn,
+.groups-expand-btn, .groups-add-expense-btn, .groups-add-member-btn,
+.groups-leave-btn, .groups-edit-btn, .groups-delete-btn {
+  border-radius: var(--radius-sm); font-weight: 600;
+}
+.groups-create-btn, .groups-submit-btn { background-color: var(--primary); }
+.groups-create-btn:hover, .groups-submit-btn:hover { background-color: var(--primary-hover); }
+.groups-cancel-btn { background-color: var(--surface); color: var(--text); border: 1px solid var(--border-strong); }
+.groups-cancel-btn:hover { background-color: var(--surface-2); }
+.groups-expand-btn, .groups-add-member-btn { background-color: var(--surface); color: var(--text); border: 1px solid var(--border-strong); }
+.groups-expand-btn:hover, .groups-add-member-btn:hover { background-color: var(--surface-2); }
+.groups-add-expense-btn { background-color: var(--primary); }
+.groups-add-expense-btn:hover { background-color: var(--primary-hover); }
+.groups-edit-btn { background-color: var(--surface); color: var(--primary); border: 1px solid var(--border-strong); }
+.groups-edit-btn:hover { background-color: var(--primary-soft); }
+.groups-leave-btn, .groups-delete-btn { background-color: var(--surface); color: var(--negative); border: 1px solid #f1c5c5; }
+.groups-leave-btn:hover, .groups-delete-btn:hover { background-color: var(--negative-soft); }
+.groups-card-title { font-weight: 650; }
+.groups-expense-amount, .groups-balance-text { font-variant-numeric: tabular-nums; }
+.groups-form-input, .groups-form-textarea { border-radius: var(--radius-sm); }
+.groups-expense-item, .groups-balance-item, .groups-member-item { border-radius: 10px; }
+
+.groups-list-wrap { background: var(--surface-2); padding: 1.5rem; border-radius: var(--radius); border: 1px solid var(--border); }
+.groups-item { background: var(--surface); padding: 1.5rem; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(15,23,42,0.05); }
+
+/* ---- Mobile refinements ---- */
+@media (max-width: 640px) {
+  .groups-list-wrap { padding: 0.75rem; }
+  .groups-item { padding: 0.9rem; }
+  /* 16px inputs stop iOS Safari zooming on focus */
+  .groups-form-input, .groups-form-textarea, .groups-form-section input,
+  .groups-form-section select, .groups-form-section textarea,
+  .groups-item input, .groups-item select, .groups-item textarea { font-size: 16px !important; }
+  .groups-expense-item { flex-wrap: wrap; gap: 0.5rem; }
+  .groups-expense-actions { width: 100%; justify-content: flex-end; }
+  .groups-member-item { flex-wrap: wrap; gap: 0.5rem; }
+}
+@media (max-width: 480px) {
+  .groups-card-actions { flex-direction: row; flex-wrap: wrap; }
+  .groups-expand-btn, .groups-add-expense-btn, .groups-add-member-btn {
+    font-size: 12px; padding: 0.45rem 0.75rem; min-height: 36px;
+  }
+  .groups-edit-btn, .groups-delete-btn, .groups-leave-btn { font-size: 12px; min-height: 34px; }
+}
+
+/* ---- Group forms ---- */
+.gf-panel { padding: 1.1rem; border-radius: var(--radius); margin-bottom: 1rem; border: 1px solid var(--border); }
+.gf-expense { background: var(--surface-2); }
+.gf-member { background: var(--surface-2); }
+.gf-title { margin: 0 0 .85rem; font-size: 15px; font-weight: 650; color: var(--text); }
+.gf-form { display: flex; flex-direction: column; gap: .85rem; }
+.gf-row { display: flex; gap: .85rem; }
+.gf-field { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.gf-grow { flex: 1; }
+.gf-amount { width: 170px; flex-shrink: 0; }
+.gf-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.gf-control { width: 100%; padding: .65rem .8rem; font-size: 14px; min-height: 42px; }
+.gf-submit { align-self: flex-start; padding: .65rem 1.4rem; min-height: 42px; background: var(--primary); color: #fff; border: 0; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; }
+.gf-submit:hover:not(:disabled) { background: var(--primary-hover); }
+.gf-submit:disabled { cursor: not-allowed; }
+.gf-results { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
+.gf-result { display: flex; align-items: center; gap: .75rem; padding: .65rem .75rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.gf-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.gf-result-text { flex: 1; min-width: 0; }
+.gf-result-name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-result-email { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-add { padding: .45rem 1rem; min-height: 34px; background: var(--primary); color: #fff; border: 0; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.gf-add:hover:not(:disabled) { background: var(--primary-hover); }
+
+@media (max-width: 640px) {
+  .gf-panel { padding: .9rem; }
+  .gf-row { flex-direction: column; gap: .85rem; }
+  .gf-amount { width: 100%; }
+  .gf-control { font-size: 16px !important; min-height: 46px; }
+  .gf-submit { align-self: stretch; min-height: 46px; }
+  .gf-add { min-height: 40px; }
+}
+
+.btn-icon { flex-shrink: 0; margin-right: 0.4rem; }
+.groups-expand-btn, .groups-add-expense-btn, .groups-add-member-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+.groups-danger { margin-top: .75rem; }
+.groups-delete-group-btn {
+  display: inline-flex; align-items: center; padding: .45rem .9rem; min-height: 36px;
+  background: var(--surface); color: var(--negative); border: 1px solid #f1c5c5;
+  border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.groups-delete-group-btn:hover:not(:disabled) { background: var(--negative-soft); border-color: var(--negative); }
+.groups-delete-group-btn:disabled { cursor: not-allowed; }
+
+.groups-card-row-actions { flex-wrap: wrap; }
+.groups-delete-group-btn { padding: .5rem 1rem; font-size: 12px; }
+@media (max-width: 480px) { .groups-delete-group-btn { padding: .45rem .75rem; } }
+
+.groups-delete-icon-btn {
+  flex-shrink: 0; width: 36px; height: 36px; display: grid; place-items: center; padding: 0;
+  background: transparent; color: var(--faint); border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer;
+}
+.groups-delete-icon-btn svg { width: 18px; height: 18px; }
+.groups-delete-icon-btn:hover:not(:disabled) { background: var(--negative-soft); color: var(--negative); border-color: #f1c5c5; }
+.groups-delete-icon-btn:disabled { cursor: not-allowed; }
+.groups-card-top { align-items: center !important; flex-direction: row !important; }
+
+/* Delete icon pinned to the card's top-right corner */
+.groups-item { position: relative; }
+.groups-delete-icon-btn { position: absolute; top: .6rem; right: .6rem; z-index: 1; }
+.groups-item .groups-card-row-title { padding-right: 2.5rem; }
+@media (max-width: 640px) { .groups-delete-icon-btn { top: .4rem; right: .4rem; } }
+
+/* Danger zone (bottom of expanded group) */
+.groups-danger-zone { margin-top: 1.25rem; padding: 1rem; border: 1px solid #f1c5c5; background: var(--negative-soft); border-radius: var(--radius); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.groups-danger-title { font-weight: 650; font-size: 14px; color: var(--negative); }
+.groups-danger-desc { font-size: 12.5px; color: var(--muted); margin-top: .15rem; }
+.groups-danger-btn { flex-shrink: 0; padding: .55rem 1.1rem; min-height: 38px; background: var(--negative); color: #fff; border: 0; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; }
+.groups-danger-btn:hover:not(:disabled) { background: #991b1b; }
+.groups-danger-btn:disabled { cursor: not-allowed; }
+@media (max-width: 640px) { .groups-danger-zone { flex-direction: column; align-items: stretch; } .groups-danger-btn { min-height: 44px; } }
+
+/* Balances with settle up */
+.groups-balance-row { display: flex; align-items: center; gap: .75rem; padding: .7rem .85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.groups-balance-line { flex: 1; min-width: 0; font-size: 14px; color: var(--text); }
+.groups-balance-amt { font-weight: 700; font-size: 15px; color: var(--negative); }
+.groups-settle-btn { flex-shrink: 0; padding: .45rem .95rem; min-height: 36px; background: var(--primary); color: #fff; border: 0; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; }
+.groups-settle-btn:hover { background: var(--primary-hover); }
+
+.groups-payments { margin-top: 1rem; padding: 1rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.groups-payments-title { margin: 0 0 .75rem; font-size: 14px; font-weight: 650; color: var(--text); }
+.groups-payments-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.groups-payment { display: flex; align-items: center; gap: .75rem; padding: .65rem .85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px; }
+.groups-payment-text { flex: 1; min-width: 0; }
+.groups-payment-date { font-size: 12px; color: var(--muted); margin-top: .1rem; }
+.groups-payment-amt { font-weight: 700; color: var(--positive); }
+.groups-payment-undo { width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent; color: var(--faint); font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0; }
+.groups-payment-undo:hover { background: var(--negative-soft); color: var(--negative); }
+@media (max-width: 640px) {
+  .groups-balance-row { flex-wrap: wrap; }
+  .groups-balance-line { flex-basis: calc(100% - 90px); }
+  .groups-settle-btn { width: 100%; min-height: 42px; }
 }

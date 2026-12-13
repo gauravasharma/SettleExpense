@@ -1,0 +1,9 @@
+.sd-icon { background: var(--primary-soft); color: var(--primary); }
+.sd-label { display: block; text-align: left; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .35rem; }
+.sd-input-wrap { position: relative; }
+.sd-prefix { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; }
+.sd-input { width: 100%; padding: .7rem .85rem .7rem 1.8rem; font-size: 18px; font-weight: 600; min-height: 48px; font-variant-numeric: tabular-nums; }
+.sd-error { text-align: left; color: var(--negative); font-size: 12.5px; margin-top: .4rem; }
+.sd-confirm { background: var(--primary); color: #fff; border: 0; }
+.sd-confirm:hover:not(:disabled) { background: var(--primary-hover); }
+@media (max-width: 640px) { .sd-input { font-size: 16px; } }

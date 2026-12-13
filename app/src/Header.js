@@ -36,103 +36,41 @@ const Header = () => {
   }, []);
 
   return (
-    <div style={{
-      backgroundColor: 'white',
-      boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-      padding: window.innerWidth <= 480 ? '0.75rem 1rem' : window.innerWidth <= 768 ? '1rem 1.5rem' : '1rem 2rem',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center'
-    }}>
-      <h1 style={{ 
-        margin: 0, 
-        color: '#333', 
-        fontSize: window.innerWidth <= 480 ? '18px' : window.innerWidth <= 768 ? '20px' : '24px'
-      }}>Settle Expense</h1>
-      
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '1rem',
-        position: 'relative'
-      }}>
-        {user && (
-          <div 
-            ref={dropdownRef}
-            style={{
-              position: 'relative'
-            }}
-          >
-            <img
-              src={user.photoURL}
-              alt={user.displayName}
-              onClick={toggleDropdown}
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '50%',
-                objectFit: 'cover',
-                border: '2px solid #4285f4',
-                cursor: 'pointer',
-                transition: 'transform 0.2s',
-                transform: isDropdownOpen ? 'scale(1.1)' : 'scale(1)'
-              }}
-              title={user.email}
-            />
-
-            {isDropdownOpen && (
-              <div style={{
-                position: 'absolute',
-                top: '100%',
-                right: 0,
-                marginTop: '0.5rem',
-                backgroundColor: 'white',
-                borderRadius: '8px',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                border: '1px solid #e0e0e0',
-                zIndex: 1000,
-                minWidth: '180px',
-                overflow: 'hidden'
-              }}>
-                <div style={{
-                  padding: '0.75rem 1rem',
-                  borderBottom: '1px solid #e0e0e0',
-                  fontSize: '13px',
-                  color: '#666'
-                }}>
-                  <div style={{ fontWeight: '600', color: '#333' }}>
-                    {user.displayName}
-                  </div>
-                  <div style={{ fontSize: '12px', marginTop: '0.25rem' }}>
-                    {user.email}
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleLogout}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem 1rem',
-                    border: 'none',
-                    backgroundColor: 'transparent',
-                    color: '#dc3545',
-                    fontSize: '14px',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'background-color 0.2s',
-                    fontWeight: '500'
-                  }}
-                  onMouseEnter={(e) => e.target.style.backgroundColor = '#f8f9fa'}
-                  onMouseLeave={(e) => e.target.style.backgroundColor = 'transparent'}
-                >
-                  Logout
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+    <header className="header">
+      <div className="header-brand">
+        <div className="header-logo" aria-hidden>
+          <svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3" /></svg>
+        </div>
+        <h1 className="header-title">Settle<span>Expense</span></h1>
       </div>
-    </div>
+
+      {user && (
+        <div className="header-user-section" ref={dropdownRef}>
+          <button
+            className="header-avatar-btn"
+            onClick={toggleDropdown}
+            aria-haspopup="menu"
+            aria-expanded={isDropdownOpen}
+            aria-label="Account menu"
+            title={user.email}
+          >
+            <img className="header-avatar" src={user.photoURL} alt={user.displayName} referrerPolicy="no-referrer" />
+          </button>
+
+          {isDropdownOpen && (
+            <div className="header-dropdown" role="menu">
+              <div className="header-dropdown-user-info">
+                <div className="header-dropdown-user-name">{user.displayName}</div>
+                <div className="header-dropdown-user-email">{user.email}</div>
+              </div>
+              <button className="header-dropdown-logout-btn" onClick={handleLogout} role="menuitem">
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </header>
   );
 };
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
 import { friendsService } from './friendsService';
 import { groupsService } from './groupsService';
+import './Friends.css';
 
 const Friends = () => {
   const { user } = useAuth();
@@ -92,8 +93,20 @@ const Friends = () => {
           }
         });
       });
+
+      // Settlements: payments already made between members
+      (group.settlements || []).forEach((st) => {
+        const amt = Number(st.amount);
+        if (!amt) return;
+        if (st.from?.uid === user.uid) {
+          balances[st.to.uid] = (balances[st.to.uid] || 0) + amt;
+        } else if (st.to?.uid === user.uid) {
+          balances[st.from.uid] = (balances[st.from.uid] || 0) - amt;
+        }
+      });
     });
 
+    Object.keys(balances).forEach((k) => { balances[k] = Math.round(balances[k] * 100) / 100; });
     return balances;
   };
 
@@ -118,217 +131,117 @@ const Friends = () => {
     }
   };
 
-  const isMobile = window.innerWidth <= 480;
-  const isTablet = window.innerWidth <= 768;
-  
-  const getHeaderPadding = () => isMobile ? '1rem 0 1.5rem 0' : isTablet ? '1.25rem 0 1.75rem 0' : '2rem 0';
-  const getSectionPadding = () => isMobile ? '1rem' : isTablet ? '1.25rem' : '1.5rem';
-  const getFormGap = () => isMobile ? '0.5rem' : '1rem';
-  const getCardPadding = () => isMobile ? '0.75rem' : isTablet ? '1rem' : '1rem';
-  const getAvatarSize = () => isMobile ? '36px' : '40px';
-  const getAvatarMargin = () => isMobile ? '0.5rem' : '1rem';
-  const getFontSize = () => isMobile ? '13px' : isTablet ? '13.5px' : '14px';
+  const fmt = (n) => Math.abs(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  const balances = computeFriendBalances();
+  const totalOwedToYou = Object.values(balances).filter((b) => b > 0).reduce((a, b) => a + b, 0);
+  const totalYouOwe = Object.values(balances).filter((b) => b < 0).reduce((a, b) => a + Math.abs(b), 0);
+  const net = totalOwedToYou - totalYouOwe;
+
+  const Person = ({ person }) => (
+    <div className="fr-person">
+      <img
+        className="fr-avatar"
+        src={person.photoURL || '/default-avatar.png'}
+        alt=""
+        referrerPolicy="no-referrer"
+      />
+      <div className="fr-person-text">
+        <div className="fr-name">{person.displayName}</div>
+        <div className="fr-email">{person.email}</div>
+      </div>
+    </div>
+  );
 
   return (
     <div>
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: getHeaderPadding(),
-        flexWrap: 'wrap',
-        gap: isMobile ? '0.5rem' : '1rem'
-      }}>
-        <h3 style={{ color: '#333', margin: 0, fontSize: isTablet ? '20px' : '24px' }}>Friends</h3>
-        <div style={{ fontSize: isMobile ? '12px' : '14px', color: '#666', whiteSpace: 'nowrap' }}>
-          {friends.length} friend{friends.length !== 1 ? 's' : ''}
+      <div className="fr-header">
+        <h2 className="fr-title">Friends</h2>
+        <span className="fr-count">{friends.length} {friends.length === 1 ? 'friend' : 'friends'}</span>
+      </div>
+
+      <div className="fr-summary">
+        <div className="fr-stat">
+          <div className="fr-stat-label">You are owed</div>
+          <div className="fr-stat-value positive num">{fmt(totalOwedToYou)}</div>
+        </div>
+        <div className="fr-stat">
+          <div className="fr-stat-label">You owe</div>
+          <div className="fr-stat-value negative num">{fmt(totalYouOwe)}</div>
+        </div>
+        <div className="fr-stat">
+          <div className="fr-stat-label">Net balance</div>
+          <div className={`fr-stat-value num ${net > 0 ? 'positive' : net < 0 ? 'negative' : ''}`}>
+            {net < 0 ? '-' : net > 0 ? '+' : ''}{fmt(net)}
+          </div>
         </div>
       </div>
 
-      {/* Search Section */}
-      <div style={{
-        backgroundColor: '#f8f9fa',
-        padding: getSectionPadding(),
-        borderRadius: '8px',
-        border: '1px solid #dee2e6',
-        marginBottom: getHeaderPadding()
-      }}>
-        <h4 style={{ margin: '0 0 1rem 0', color: '#333', fontSize: isTablet ? '16px' : '18px' }}>Add Friends</h4>
-        <form onSubmit={handleSearch} style={{ 
-          display: 'flex', 
-          gap: getFormGap(),
-          flexDirection: isMobile ? 'column' : 'row'
-        }}>
+      <section className="fr-section">
+        <h3 className="fr-section-title">Add a friend</h3>
+        <form onSubmit={handleSearch} className="fr-form">
           <input
+            className="fr-input"
             type="email"
-            placeholder="Search by email address..."
+            placeholder="Search by email address"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              flex: 1,
-              padding: isMobile ? '0.625rem' : '0.75rem',
-              border: '1px solid #ced4da',
-              borderRadius: '4px',
-              fontSize: getFontSize(),
-              minHeight: isMobile ? '36px' : '40px',
-              width: '100%'
-            }}
+            aria-label="Friend email address"
           />
-          <button
-            type="submit"
-            disabled={searching}
-            style={{
-              padding: isMobile ? '0.625rem 1rem' : '0.75rem 1.5rem',
-              backgroundColor: '#4285f4',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: searching ? 'not-allowed' : 'pointer',
-              fontSize: getFontSize(),
-              fontWeight: '500',
-              minHeight: isMobile ? '36px' : '40px',
-              width: isMobile ? '100%' : 'auto',
-              whiteSpace: 'nowrap'
-            }}
-          >
+          <button type="submit" disabled={searching} className="fr-btn fr-btn-primary">
             {searching ? 'Searching...' : 'Search'}
           </button>
         </form>
 
-        {/* Search Results */}
         {searchResults.length > 0 && (
-          <div style={{ marginTop: '1rem' }}>
-            <h5 style={{ margin: '0 0 1rem 0', color: '#333', fontSize: isTablet ? '15px' : '16px' }}>Search Results</h5>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <div className="fr-results">
+            <div className="fr-subtitle">Search results</div>
+            <ul className="fr-list">
               {searchResults.map((result) => (
-                <div key={result.uid} style={{
-                  display: 'flex',
-                  alignItems: isMobile ? 'flex-start' : 'center',
-                  justifyContent: 'space-between',
-                  padding: getCardPadding(),
-                  backgroundColor: 'white',
-                  borderRadius: '8px',
-                  border: '1px solid #e9ecef',
-                  flexDirection: isMobile ? 'column' : 'row',
-                  gap: isMobile ? '0.75rem' : '0'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: getAvatarMargin(), width: isMobile ? '100%' : 'auto' }}>
-                    <img
-                      src={result.photoURL || '/default-avatar.png'}
-                      alt={result.displayName}
-                      style={{
-                        width: getAvatarSize(),
-                        height: getAvatarSize(),
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                        flexShrink: 0
-                      }}
-                    />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: '500', color: '#333', fontSize: getFontSize(), overflow: 'hidden', textOverflow: 'ellipsis' }}>{result.displayName}</div>
-                      <div style={{ fontSize: isMobile ? '11px' : '12px', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis' }}>{result.email}</div>
-                    </div>
-                  </div>
+                <li key={result.uid} className="fr-row">
+                  <Person person={result} />
                   <button
                     onClick={() => handleAddFriend(result)}
                     disabled={loading}
-                    style={{
-                      padding: isMobile ? '0.5rem 1rem' : '0.5rem 1rem',
-                      backgroundColor: '#28a745',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '4px',
-                      cursor: loading ? 'not-allowed' : 'pointer',
-                      fontSize: isMobile ? '12px' : '14px',
-                      minHeight: '36px',
-                      width: isMobile ? '100%' : 'auto',
-                      whiteSpace: 'nowrap'
-                    }}
+                    className="fr-btn fr-btn-primary fr-btn-sm"
                   >
-                    {loading ? 'Adding...' : 'Add Friend'}
+                    {loading ? 'Adding...' : 'Add friend'}
                   </button>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Friends List */}
-      <div style={{
-        backgroundColor: '#f8f9fa',
-        padding: getSectionPadding(),
-        borderRadius: '8px',
-        border: '1px solid #dee2e6'
-      }}>
-        <h4 style={{ margin: '0 0 1rem 0', color: '#333', fontSize: isTablet ? '16px' : '18px' }}>Your Friends</h4>
+      <section className="fr-section">
+        <h3 className="fr-section-title">Your friends</h3>
         {friends.length === 0 ? (
-          <p style={{ margin: 0, color: '#666', textAlign: 'center', fontSize: getFontSize() }}>
-            No friends added yet. Search for friends above to get started!
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {(() => {
-              const balances = computeFriendBalances();
-              return friends.map((friend) => {
-                const friendData = friend.senderId === user.uid ? friend.receiverData : friend.senderData;
-                const balance = balances[friendData.uid] || 0;
-                const owesYou = balance > 0;
-                const youOwe = balance < 0;
-                const amount = Math.abs(balance).toFixed(2);
-                return (
-                  <div key={friend.id} style={{
-                    display: 'flex',
-                    alignItems: isMobile ? 'flex-start' : 'center',
-                    justifyContent: 'space-between',
-                    padding: getCardPadding(),
-                    backgroundColor: 'white',
-                    borderRadius: '8px',
-                    border: '1px solid #e9ecef',
-                    flexDirection: isMobile ? 'column' : 'row',
-                    gap: isMobile ? '0.75rem' : '0'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: getAvatarMargin(), width: isMobile ? '100%' : 'auto', minWidth: 0 }}>
-                      <img
-                        src={friendData.photoURL || '/default-avatar.png'}
-                        alt={friendData.displayName}
-                        style={{
-                          width: getAvatarSize(),
-                          height: getAvatarSize(),
-                          borderRadius: '50%',
-                          objectFit: 'cover',
-                          flexShrink: 0
-                        }}
-                      />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: '500', color: '#333', fontSize: getFontSize(), overflow: 'hidden', textOverflow: 'ellipsis' }}>{friendData.displayName}</div>
-                        <div style={{ fontSize: isMobile ? '11px' : '12px', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis' }}>{friendData.email}</div>
-                      </div>
-                    </div>
-                    <div style={{ textAlign: isMobile ? 'left' : 'right', fontSize: isMobile ? '12px' : '14px', width: isMobile ? '100%' : 'auto' }}>
-                      {balance !== 0 && (
-                        <div style={{
-                          fontWeight: 'bold',
-                          color: owesYou ? '#28a745' : youOwe ? '#dc3545' : '#666'
-                        }}>
-                          {owesYou ? 'Owes you' : 'You owe'} ${amount}
-                        </div>
-                      )}
-                      {balance === 0 && (
-                        <div style={{
-                          color: '#666'
-                        }}>
-                          Settled up
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              });
-            })()}
+          <div className="fr-empty">
+            <div className="fr-empty-title">No friends yet</div>
+            <div>Search by email above to add your first friend.</div>
           </div>
+        ) : (
+          <ul className="fr-list">
+            {friends.map((friend) => {
+              const friendData = friend.senderId === user.uid ? friend.receiverData : friend.senderData;
+              const balance = balances[friendData.uid] || 0;
+              return (
+                <li key={friend.id} className="fr-row">
+                  <Person person={friendData} />
+                  {balance === 0 ? (
+                    <span className="fr-badge settled">Settled up</span>
+                  ) : (
+                    <div className={`fr-balance ${balance > 0 ? 'positive' : 'negative'}`}>
+                      <div className="fr-balance-label">{balance > 0 ? 'Owes you' : 'You owe'}</div>
+                      <div className="fr-balance-amount num">{fmt(balance)}</div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 };

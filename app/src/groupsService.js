@@ -1,5 +1,5 @@
 import { db } from './firebase';
-import { collection, addDoc, query, where, getDocs, doc, updateDoc, arrayUnion, arrayRemove, onSnapshot, increment } from 'firebase/firestore';
+import { collection, addDoc, query, where, getDocs, doc, updateDoc, deleteDoc, arrayUnion, arrayRemove, onSnapshot, increment } from 'firebase/firestore';
 
 export const groupsService = {
   // Create a new group
@@ -120,6 +120,39 @@ export const groupsService = {
     }
   },
 
+  // Record a settlement (a payment between two members)
+  addSettlementToGroup: async (groupId, settlement) => {
+    try {
+      await updateDoc(doc(db, 'groups', groupId), {
+        settlements: arrayUnion({
+          id: settlement.id,
+          from: settlement.from,
+          to: settlement.to,
+          amount: Number(Number(settlement.amount).toFixed(2)),
+          recordedBy: settlement.recordedBy,
+          createdDate: new Date()
+        })
+      });
+    } catch (error) {
+      console.error('Error recording settlement:', error);
+      throw error;
+    }
+  },
+
+  // Remove a settlement (undo)
+  deleteSettlementFromGroup: async (groupId, settlementId) => {
+    try {
+      const groupSnap = await getDocs(query(collection(db, 'groups'), where('__name__', '==', groupId)));
+      if (groupSnap.empty) throw new Error('Group not found');
+      const groupData = groupSnap.docs[0].data();
+      const remaining = (groupData.settlements || []).filter((x) => x.id !== settlementId);
+      await updateDoc(doc(db, 'groups', groupId), { settlements: remaining });
+    } catch (error) {
+      console.error('Error deleting settlement:', error);
+      throw error;
+    }
+  },
+
   // Update an existing expense
   updateExpenseInGroup: async (groupId, expenseId, updatedExpenseData) => {
     try {
@@ -148,6 +181,16 @@ export const groupsService = {
       });
     } catch (error) {
       console.error('Error updating expense in group:', error);
+      throw error;
+    }
+  },
+
+  // Delete an entire group (creator only; enforced by Firestore rules too)
+  deleteGroup: async (groupId) => {
+    try {
+      await deleteDoc(doc(db, 'groups', groupId));
+    } catch (error) {
+      console.error('Error deleting group:', error);
       throw error;
     }
   },

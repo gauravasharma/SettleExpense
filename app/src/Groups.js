@@ -4,12 +4,16 @@ import { groupsService } from './groupsService';
 import { friendsService } from './friendsService';
 import { FaPencilAlt, FaTrash } from "react-icons/fa";
 import './Groups.css';
+import ConfirmDialog from './ConfirmDialog';
+import SettleDialog from './SettleDialog';
 
 const Groups = () => {
   const { user } = useAuth();
   const [groups, setGroups] = useState([]);
   const [friends, setFriends] = useState([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [settleTarget, setSettleTarget] = useState(null);
   const [showAddMemberForm, setShowAddMemberForm] = useState(false);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [showAddExpenseForm, setShowAddExpenseForm] = useState(false);
@@ -169,19 +173,79 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setExpandedGroupId(groupId);
   };
 
-  const handleDeleteExpense = async (groupId, expenseId) => {
-    if (!window.confirm('Are you sure you want to delete this expense?')) return;
+  const handleDeleteGroup = (group) => {
+    const count = (group.expenses || []).length;
+    setPendingDelete({
+      type: 'group',
+      group,
+      title: `Delete "${group.name}"?`,
+      message: 'This permanently removes the group' +
+        (count ? ` and its ${count} expense${count === 1 ? '' : 's'}` : '') +
+        ' for all members. This cannot be undone.'
+    });
+  };
 
+  const handleRecordSettlement = async (amount) => {
+    if (!settleTarget) return;
     setLoading(true);
     try {
-      await groupsService.deleteExpenseFromGroup(groupId, expenseId);
-      alert('Expense deleted successfully!');
+      const { group, from, to } = settleTarget;
+      await groupsService.addSettlementToGroup(group.id, {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        from: { uid: from.uid, displayName: from.displayName },
+        to: { uid: to.uid, displayName: to.displayName },
+        amount,
+        recordedBy: user.uid
+      });
+      setSettleTarget(null);
     } catch (error) {
-      console.error('Failed to delete expense:', error);
-      alert('Failed to delete expense. Please try again.');
+      console.error('Failed to record settlement:', error);
+      alert('Failed to record payment. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDeleteSettlement = (groupId, settlementId) => {
+    setPendingDelete({
+      type: 'settlement',
+      groupId,
+      settlementId,
+      title: 'Remove this payment?',
+      message: 'The payment will be removed from the history and the balance will go back up.',
+      confirmLabel: 'Remove'
+    });
+  };
+
+  const confirmPendingDelete = async () => {
+    if (!pendingDelete) return;
+    setLoading(true);
+    try {
+      if (pendingDelete.type === 'group') {
+        await groupsService.deleteGroup(pendingDelete.group.id);
+        if (expandedGroupId === pendingDelete.group.id) setExpandedGroupId(null);
+      } else if (pendingDelete.type === 'settlement') {
+        await groupsService.deleteSettlementFromGroup(pendingDelete.groupId, pendingDelete.settlementId);
+      } else {
+        await groupsService.deleteExpenseFromGroup(pendingDelete.groupId, pendingDelete.expenseId);
+      }
+      setPendingDelete(null);
+    } catch (error) {
+      console.error('Delete failed:', error);
+      alert('Delete failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteExpense = (groupId, expenseId) => {
+    setPendingDelete({
+      type: 'expense',
+      groupId,
+      expenseId,
+      title: 'Delete this expense?',
+      message: 'The expense will be removed and balances will be recalculated. This cannot be undone.'
+    });
   };
 
   const handleSaveExpense = async (e) => {
@@ -309,10 +373,16 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       });
     });
 
+    // Settlements: a payment from X to Y offsets what X owes Y
+    (group.settlements || []).forEach((st) => {
+      const key = `${st.to?.uid}-${st.from?.uid}`;
+      if (balances[key]) balances[key].amount += Number(st.amount) || 0;
+    });
+
     // Calculate net balances
     const netBalances = {};
     Object.values(balances).forEach(balance => {
-      if (balance.amount > 0) {
+      if (balance.amount > 0.005) {
         const reverseKey = `${balance.to.uid}-${balance.from.uid}`;
 
         const reverseBalance = balances[reverseKey];
@@ -320,7 +390,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
         const netAmount = balance.amount - reverseAmount;
 
-        if (netAmount > 0) {
+        if (netAmount > 0.005) {
           // from owes to
           const key = `${balance.from.uid}-${balance.to.uid}`;
           netBalances[key] = {
@@ -328,7 +398,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
             to: balance.to,
             amount: netAmount
           };
-        } else if (netAmount < 0) {
+        } else if (netAmount < -0.005) {
           // to owes from
           const key = `${balance.to.uid}-${balance.from.uid}`;
           netBalances[key] = {
@@ -382,6 +452,26 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
   return (
     <div>
+      {pendingDelete && (
+        <ConfirmDialog
+          title={pendingDelete.title}
+          confirmLabel={pendingDelete.confirmLabel}
+          message={pendingDelete.message}
+          busy={loading}
+          onConfirm={confirmPendingDelete}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+      {settleTarget && (
+        <SettleDialog
+          from={settleTarget.from}
+          to={settleTarget.to}
+          maxAmount={settleTarget.amount}
+          busy={loading}
+          onConfirm={handleRecordSettlement}
+          onCancel={() => setSettleTarget(null)}
+        />
+      )}
       <div className="groups-header">
         <h3 className="groups-title">Groups</h3>
         <button
@@ -428,15 +518,10 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       )}
 
       {/* Groups List */}
-      <div style={{
-        backgroundColor: '#f8f9fa',
-        padding: '1.5rem',
-        borderRadius: '8px',
-        border: '1px solid #dee2e6'
-      }}>
-        <h4 style={{ margin: '0 0 1rem 0', color: '#333' }}>Your Groups</h4>
+      <div className="groups-list-wrap">
+        <h4 style={{ margin: '0 0 1rem 0', color: 'var(--text)' }}>Your Groups</h4>
         {groups.length === 0 ? (
-          <p style={{ margin: 0, color: '#666', textAlign: 'center' }}>
+          <p style={{ margin: 0, color: 'var(--muted)', textAlign: 'center' }}>
             No groups yet. Create your first group to get started!
           </p>
         ) : (
@@ -445,13 +530,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
               const isExpanded = expandedGroupId === group.id;
               const totals = computeMemberTotals(group);
               return (
-                <div key={group.id} style={{
-                  backgroundColor: 'white',
-                  padding: '1.5rem',
-                  borderRadius: '8px',
-                  border: '1px solid #e9ecef',
-                  boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-                }}>
+                <div key={group.id} className="groups-item">
                   <div style={{ marginBottom: '1rem' }}>
                     <div className="groups-card-top">
                       <div
@@ -499,14 +578,14 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                           title={selectedGroupId === group.id && showAddMemberForm ? 'Close add member' : 'Add member'}
                         >
                           <svg className="btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-                            <path d="M15 14c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zM6 20v-1c0-2 4-3 6-3s6 1 6 3v1H6zM19 11v2" fill="currentColor" />
+                            <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-.5A5.5 5.5 0 0 1 8 14h2a5.5 5.5 0 0 1 5.5 5.5v.5" /><path d="M19 8v6M16 11h6" /></g>
                           </svg>
                           <span className="btn-label">{selectedGroupId === group.id && showAddMemberForm ? 'Close' : 'Add Member'}</span>
                         </button>
                       </div>
                     </div>
                     {isExpanded && group.description && (
-                      <p style={{ margin: '0.25rem 0', color: '#666', fontSize: '14px' }}>
+                      <p style={{ margin: '0.25rem 0', color: 'var(--muted)', fontSize: '14px' }}>
                         {group.description}
                       </p>
                     )}
@@ -515,7 +594,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                         display: 'flex',
                         gap: '1rem',
                         fontSize: '12px',
-                        color: '#999'
+                        color: 'var(--faint)'
                       }}>
                         <span>Created by: {group.creatorInfo.displayName}</span>
                       </div>
@@ -526,32 +605,15 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                   <div>
                     {/* Add Expense Form */}
                     {expenseGroupId === group.id && showAddExpenseForm && (
-                      <div style={{
-                        backgroundColor: '#fff3cd',
-                        padding: '1rem',
-                        borderRadius: '8px',
-                        marginBottom: '1rem',
-                        border: '1px solid #ffeeba'
-                      }}>
-                        <h6 style={{ margin: '0 0 0.75rem 0', color: '#856404' }}>
-                          {editingExpenseId ? 'Edit Expense' : 'Add Expense'}
-                        </h6>
-                        <form onSubmit={handleSaveExpense}>
-                          <div style={{ marginBottom: '0.75rem' }}>
-                            <label style={{ display: 'block', marginBottom: '0.4rem', fontSize: '13px', color: '#856404' }}>
-                              Paid by
-                            </label>
+                      <div className="gf-panel gf-expense">
+                        <h6 className="gf-title">{editingExpenseId ? 'Edit Expense' : 'Add Expense'}</h6>
+                        <form onSubmit={handleSaveExpense} className="gf-form">
+                          <div className="gf-field">
+                            <label className="gf-label">Paid by</label>
                             <select
+                              className="gf-control"
                               value={expensePayerUid}
                               onChange={(e) => setExpensePayerUid(e.target.value)}
-                              style={{
-                                width: '100%',
-                                padding: '0.75rem',
-                                border: '1px solid #ced4da',
-                                borderRadius: '4px',
-                                fontSize: '14px',
-                                boxSizing: 'border-box'
-                              }}
                             >
                               {(group.members || []).map((member) => (
                                 <option key={member.uid} value={member.uid}>
@@ -560,54 +622,32 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                               ))}
                             </select>
                           </div>
-                          <div style={{ marginBottom: '0.75rem' }}>
-                            <input
-                              type="text"
-                              placeholder="Expense title"
-                              value={expenseTitle}
-                              onChange={(e) => setExpenseTitle(e.target.value)}
-                              style={{
-                                width: '100%',
-                                padding: '0.75rem',
-                                border: '1px solid #ced4da',
-                                borderRadius: '4px',
-                                fontSize: '14px',
-                                boxSizing: 'border-box'
-                              }}
-                            />
+                          <div className="gf-row">
+                            <div className="gf-field gf-grow">
+                              <label className="gf-label">Title</label>
+                              <input
+                                className="gf-control"
+                                type="text"
+                                placeholder="e.g. Dinner"
+                                value={expenseTitle}
+                                onChange={(e) => setExpenseTitle(e.target.value)}
+                              />
+                            </div>
+                            <div className="gf-field gf-amount">
+                              <label className="gf-label">Amount (USD)</label>
+                              <input
+                                className="gf-control"
+                                type="number"
+                                inputMode="decimal"
+                                placeholder="0.00"
+                                step="0.01"
+                                min="0"
+                                value={expenseAmount}
+                                onChange={(e) => setExpenseAmount(e.target.value)}
+                              />
+                            </div>
                           </div>
-                          <div style={{ marginBottom: '0.75rem' }}>
-                            <input
-                              type="number"
-                              placeholder="Amount (USD)"
-                              step="0.01"
-                              min="0"
-                              value={expenseAmount}
-                              onChange={(e) => setExpenseAmount(e.target.value)}
-                              style={{
-                                width: '100%',
-                                padding: '0.75rem',
-                                border: '1px solid #ced4da',
-                                borderRadius: '4px',
-                                fontSize: '14px',
-                                boxSizing: 'border-box'
-                              }}
-                            />
-                          </div>
-                          <button
-                            type="submit"
-                            disabled={loading}
-                            style={{
-                              padding: '0.75rem 1.5rem',
-                              backgroundColor: '#fd7e14',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '4px',
-                              cursor: loading ? 'not-allowed' : 'pointer',
-                              fontSize: '14px',
-                              fontWeight: '500'
-                            }}
-                          >
+                          <button type="submit" disabled={loading} className="gf-submit">
                             {loading ? (editingExpenseId ? 'Saving...' : 'Adding...') : (editingExpenseId ? 'Save Changes' : 'Add Expense')}
                           </button>
                         </form>
@@ -616,75 +656,35 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
                     {/* Add Member Form */}
                     {selectedGroupId === group.id && showAddMemberForm && (
-                      <div style={{
-                        backgroundColor: '#e7f3ff',
-                        padding: '1rem',
-                        borderRadius: '8px',
-                        marginBottom: '1rem',
-                        border: '1px solid #4285f4'
-                      }}>
+                      <div className="gf-panel gf-member">
+                        <h6 className="gf-title">Add a member</h6>
                         <input
+                          className="gf-control"
                           type="text"
                           placeholder="Search friends by name or email..."
                           value={searchQuery}
                           onChange={handleSearchFriends}
-                          style={{
-                            width: '100%',
-                            padding: '0.75rem',
-                            border: '1px solid #ced4da',
-                            borderRadius: '4px',
-                            fontSize: '14px',
-                            marginBottom: '0.5rem',
-                            boxSizing: 'border-box'
-                          }}
                         />
                         {searchResults.length > 0 && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          <div className="gf-results">
                             {searchResults.map((friend) => {
                               const friendData = friend.senderId === user.uid ? friend.receiverData : friend.senderData;
                               return (
-                                <div key={friend.id} style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  padding: '0.75rem',
-                                  backgroundColor: 'white',
-                                  borderRadius: '4px',
-                                  border: '1px solid #e9ecef'
-                                }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                                    <img
-                                      src={friendData.photoURL || '/default-avatar.png'}
-                                      alt={friendData.displayName}
-                                      style={{
-                                        width: '32px',
-                                        height: '32px',
-                                        borderRadius: '50%',
-                                        objectFit: 'cover'
-                                      }}
-                                    />
-                                    <div>
-                                      <div style={{ fontWeight: '500', color: '#333', fontSize: '13px' }}>
-                                        {friendData.displayName}
-                                      </div>
-                                      <div style={{ fontSize: '11px', color: '#666' }}>
-                                        {friendData.email}
-                                      </div>
-                                    </div>
+                                <div key={friend.id} className="gf-result">
+                                  <img
+                                    className="gf-avatar"
+                                    src={friendData.photoURL || '/default-avatar.png'}
+                                    alt=""
+                                    referrerPolicy="no-referrer"
+                                  />
+                                  <div className="gf-result-text">
+                                    <div className="gf-result-name">{friendData.displayName}</div>
+                                    <div className="gf-result-email">{friendData.email}</div>
                                   </div>
                                   <button
+                                    className="gf-add"
                                     onClick={() => handleAddMemberToGroup(friend)}
                                     disabled={loading}
-                                    style={{
-                                      padding: '0.4rem 0.8rem',
-                                      backgroundColor: '#28a745',
-                                      color: 'white',
-                                      border: 'none',
-                                      borderRadius: '4px',
-                                      cursor: loading ? 'not-allowed' : 'pointer',
-                                      fontSize: '12px',
-                                      fontWeight: '500'
-                                    }}
                                   >
                                     Add
                                   </button>
@@ -700,7 +700,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                     <div>
                       <h6 style={{
                         margin: '1rem 0 0.5rem 0',
-                        color: '#666',
+                        color: 'var(--muted)',
                         fontSize: '13px',
                         fontWeight: '600'
                       }}>
@@ -713,9 +713,9 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             padding: '0.75rem',
-                            backgroundColor: '#f8f9fa',
-                            borderRadius: '4px',
-                            border: '1px solid #e9ecef'
+                            backgroundColor: 'var(--surface-2)',
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border)'
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                               <img
@@ -729,20 +729,20 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                 }}
                               />
                               <div>
-                                <div style={{ fontWeight: '500', color: '#333', fontSize: '13px' }}>
+                                <div style={{ fontWeight: '500', color: 'var(--text)', fontSize: '13px' }}>
                                   {member.displayName}
                                   {member.uid === group.createdBy && (
-                                    <span style={{ fontSize: '11px', color: '#999', marginLeft: '0.5rem' }}>
+                                    <span style={{ fontSize: '11px', color: 'var(--faint)', marginLeft: '0.5rem' }}>
                                       (Admin)
                                     </span>
                                   )}
                                 </div>
-                                <div style={{ fontSize: '11px', color: '#666' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
                                   {member.email}
                                 </div>
                                 <div style={{ fontSize: '11px', marginTop: '0.25rem' }}>
-                                  <span style={{ color: '#28a745' }}>Paid: ${totals[member.uid]?.paid.toFixed(2) || '0.00'}</span> • 
-                                  <span style={{ color: Math.max(0, (totals[member.uid]?.owed || 0) - (totals[member.uid]?.paid || 0)) > 0 ? '#dc3545' : '#28a745' }}>
+                                  <span style={{ color: 'var(--positive)' }}>Paid: ${totals[member.uid]?.paid.toFixed(2) || '0.00'}</span> • 
+                                  <span style={{ color: Math.max(0, (totals[member.uid]?.owed || 0) - (totals[member.uid]?.paid || 0)) > 0 ? 'var(--negative)' : 'var(--positive)' }}>
                                     Owes: ${Math.max(0, (totals[member.uid]?.owed || 0) - (totals[member.uid]?.paid || 0)).toFixed(2)}
                                   </span>
                                 </div>
@@ -753,10 +753,10 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                 onClick={() => handleRemoveMember(group.id, member.uid)}
                                 style={{
                                   padding: '0.4rem 0.8rem',
-                                  backgroundColor: '#dc3545',
+                                  backgroundColor: 'var(--negative)',
                                   color: 'white',
                                   border: 'none',
-                                  borderRadius: '4px',
+                                  borderRadius: 'var(--radius-sm)',
                                   cursor: 'pointer',
                                   fontSize: '12px',
                                   fontWeight: '500'
@@ -772,12 +772,12 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
                     <div style={{
                       marginTop: '1rem',
-                      backgroundColor: '#f8f9fa',
+                      backgroundColor: 'var(--surface-2)',
                       padding: '1rem',
-                      borderRadius: '8px',
-                      border: '1px solid #e9ecef'
+                      borderRadius: 'var(--radius)',
+                      border: '1px solid var(--border)'
                     }}>
-                      <h6 style={{ margin: '0 0 0.75rem 0', color: '#333' }}>Expenses</h6>
+                      <h6 style={{ margin: '0 0 0.75rem 0', color: 'var(--text)' }}>Expenses</h6>
                       {group.expenses && group.expenses.length > 0 ? (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
   {group.expenses.map((expense) => (
@@ -787,18 +787,18 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         display: 'flex',
         flexDirection: 'column',
         padding: '0.75rem',
-        backgroundColor: 'white',
+        backgroundColor: 'var(--surface)',
         borderRadius: '6px',
-        border: '1px solid #dee2e6',
+        border: '1px solid var(--border)',
         gap: '0.5rem'
       }}
     >
       {/* Top: Title + Paid By */}
       <div>
-        <div style={{ fontWeight: '600', fontSize: '14px', color: '#333' }}>
+        <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--text)' }}>
           {expense.title}
         </div>
-        <div style={{ fontSize: '12px', color: '#666' }}>
+        <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
           Paid by {expense.addedBy?.displayName || 'Unknown'}
         </div>
       </div>
@@ -812,7 +812,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         }}
       >
         {/* Amount bottom-left */}
-        <div style={{ fontWeight: '600', color: '#333' }}>
+        <div style={{ fontWeight: '600', color: 'var(--text)' }}>
           ${Number(expense.amount).toFixed(2)}
         </div>
 
@@ -821,10 +821,10 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           <button
             onClick={() => handleEditExpense(group.id, expense)}
             style={{
-              backgroundColor: '#17a2b8',
+              backgroundColor: 'var(--primary)',
               color: 'white',
               border: 'none',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-sm)',
               cursor: 'pointer',
               padding: '0.4rem 0.6rem',
               display: 'flex',
@@ -838,10 +838,10 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           <button
             onClick={() => handleDeleteExpense(group.id, expense.id)}
             style={{
-              backgroundColor: '#dc3545',
+              backgroundColor: 'var(--negative)',
               color: 'white',
               border: 'none',
-              borderRadius: '4px',
+              borderRadius: 'var(--radius-sm)',
               cursor: 'pointer',
               padding: '0.4rem 0.6rem',
               display: 'flex',
@@ -858,45 +858,95 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 </div>
 
 ) : (
-                        <p style={{ margin: 0, color: '#666', fontSize: '13px' }}>No expenses yet.</p>
+                        <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>No expenses yet.</p>
                       )}
                     </div>
 
                     <div style={{
                       marginTop: '1rem',
-                      backgroundColor: '#f1f3f5',
+                      backgroundColor: 'var(--surface-2)',
                       padding: '1rem',
-                      borderRadius: '8px',
-                      border: '1px solid #dee2e6'
+                      borderRadius: 'var(--radius)',
+                      border: '1px solid var(--border)'
                     }}>
-                      <h6 style={{ margin: '0 0 0.75rem 0', color: '#333' }}>Balances</h6>
+                      <h6 style={{ margin: '0 0 0.75rem 0', color: 'var(--text)' }}>Balances</h6>
                       {(() => {
                         const balances = computeGroupTotalBalances(group);
 
                         return balances.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                            {balances.map((balance, index) => (
-                              <div key={`${balance.from.uid}-${balance.to.uid}-${index}`} style={{
-                                padding: '0.75rem',
-                                backgroundColor: 'white',
-                                borderRadius: '6px',
-                                border: '1px solid #dee2e6'
-                              }}>
-                                <div style={{ 
-                                  color: '#333', 
-                                  fontWeight: '600', 
-                                  fontSize: '14px' 
-                                }}>
-                                  {balance.from.displayName} owes {balance.to.displayName} ${balance.amount.toFixed(2)}
+                            {balances.map((balance, index) => {
+                              const involved = balance.from.uid === user.uid || balance.to.uid === user.uid;
+                              return (
+                                <div key={`${balance.from.uid}-${balance.to.uid}-${index}`} className="groups-balance-row">
+                                  <div className="groups-balance-line">
+                                    <strong>{balance.from.displayName}</strong> owes <strong>{balance.to.displayName}</strong>
+                                  </div>
+                                  <div className="groups-balance-amt num">${balance.amount.toFixed(2)}</div>
+                                  {involved && (
+                                    <button
+                                      className="groups-settle-btn"
+                                      onClick={() => setSettleTarget({ group, from: balance.from, to: balance.to, amount: Math.round(balance.amount * 100) / 100 })}
+                                    >
+                                      Settle up
+                                    </button>
+                                  )}
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         ) : (
-                          <p style={{ margin: 0, color: '#666', fontSize: '13px' }}>All settled up!</p>
+                          <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>All settled up!</p>
                         );
                       })()}
                     </div>
+
+                    {(group.settlements || []).length > 0 && (
+                      <div className="groups-payments">
+                        <h6 className="groups-payments-title">Payments</h6>
+                        <ul className="groups-payments-list">
+                          {[...group.settlements]
+                            .sort((x, y) => (y.createdDate?.seconds || 0) - (x.createdDate?.seconds || 0))
+                            .map((st) => (
+                              <li key={st.id} className="groups-payment">
+                                <div className="groups-payment-text">
+                                  <strong>{st.from.displayName}</strong> paid <strong>{st.to.displayName}</strong>
+                                  <div className="groups-payment-date">
+                                    {new Date(st.createdDate?.seconds ? st.createdDate.seconds * 1000 : st.createdDate).toLocaleDateString()}
+                                  </div>
+                                </div>
+                                <div className="groups-payment-amt num">${Number(st.amount).toFixed(2)}</div>
+                                {st.recordedBy === user.uid && (
+                                  <button
+                                    className="groups-payment-undo"
+                                    onClick={() => handleDeleteSettlement(group.id, st.id)}
+                                    title="Remove payment"
+                                    aria-label="Remove payment"
+                                  >
+                                    &times;
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {group.createdBy === user.uid && (
+                      <div className="groups-danger-zone">
+                        <div className="groups-danger-text">
+                          <div className="groups-danger-title">Delete this group</div>
+                          <div className="groups-danger-desc">Permanently removes the group and all its expenses for every member.</div>
+                        </div>
+                        <button
+                          className="groups-danger-btn"
+                          onClick={() => handleDeleteGroup(group)}
+                          disabled={loading}
+                        >
+                          Delete group
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

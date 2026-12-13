@@ -1,0 +1,23 @@
+.home { min-height: calc(100vh - 64px); padding: 2rem 1rem 3rem; }
+.home-container { max-width: 960px; margin: 0 auto; }
+.home-tabs {
+  display: inline-flex; gap: .25rem; padding: .25rem; margin-bottom: 1.25rem;
+  background: #e6eaf0; border-radius: 10px;
+}
+.home-tab {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 14px; font-weight: 600; padding: .55rem 1.4rem; border-radius: 8px;
+}
+.home-tab:hover { color: var(--text); }
+.home-tab.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+.home-panel {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: var(--shadow); padding: 2rem;
+}
+@media (max-width: 768px) { .home { padding: 1.25rem .75rem 2rem; } .home-panel { padding: 1.25rem; } }
+@media (max-width: 480px) {
+  .home { padding: 1rem .5rem 1.5rem; }
+  .home-tabs { display: flex; }
+  .home-tab { flex: 1; padding: .6rem .5rem; }
+  .home-panel { padding: 1rem; border-radius: 12px; }
+}

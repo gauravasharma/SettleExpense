@@ -1,0 +1,16 @@
+.cd-overlay { position: fixed; inset: 0; background: rgba(15,28,46,.55); backdrop-filter: blur(2px); display: grid; place-items: center; padding: 1rem; z-index: 2000; animation: cd-fade .15s ease-out; }
+.cd-dialog { width: 100%; max-width: 420px; background: var(--surface); border-radius: 16px; padding: 1.75rem 1.5rem 1.25rem; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.35); animation: cd-pop .18s ease-out; }
+.cd-icon { width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 1rem; background: var(--negative-soft); color: var(--negative); display: grid; place-items: center; }
+.cd-icon svg { width: 24px; height: 24px; }
+.cd-title { margin: 0 0 .5rem; font-size: 18px; font-weight: 700; }
+.cd-msg { margin: 0 0 1.5rem; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.cd-actions { display: flex; gap: .75rem; }
+.cd-btn { flex: 1; min-height: 44px; padding: .65rem 1rem; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; }
+.cd-btn:disabled { cursor: not-allowed; }
+.cd-cancel { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); }
+.cd-cancel:hover:not(:disabled) { background: var(--surface-2); }
+.cd-confirm { background: var(--negative); color: #fff; border: 0; }
+.cd-confirm:hover:not(:disabled) { background: #991b1b; }
+@keyframes cd-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cd-pop { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) { .cd-actions { flex-direction: column-reverse; } }
