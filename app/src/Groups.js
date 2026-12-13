@@ -3,6 +3,7 @@ import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
 import { emailService } from './emailService';
+import { getExpenseShares } from './splitUtils';
 import { friendsService } from './friendsService';
 import { FaPencilAlt, FaTrash } from "react-icons/fa";
 import './Groups.css';
@@ -377,20 +378,6 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       setShowAddMemberForm(true);
     }
     setExpandedGroupId(groupId);
-  };
-
-  // Who shares an expense and how much each owes. `splitAmong` (uids) limits the split;
-  // when absent it is split equally among all members. The payer need not be included.
-  const getExpenseShares = (expense, members) => {
-    const amount = Number(expense.amount);
-    let sharing = expense.splitAmong ? members.filter((m) => expense.splitAmong.includes(m.uid)) : members;
-    if (sharing.length === 0) sharing = members;
-    const perPerson = Number((amount / sharing.length).toFixed(2));
-    const remainder = Number((amount - perPerson * sharing.length).toFixed(2));
-    return sharing.map((member, index) => ({
-      member,
-      share: index === sharing.length - 1 ? Number((perPerson + remainder).toFixed(2)) : perPerson
-    }));
   };
 
   const computeGroupTotalBalances = (group) => {

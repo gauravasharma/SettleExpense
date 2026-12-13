@@ -3,6 +3,7 @@ import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { friendsService } from './friendsService';
 import { groupsService } from './groupsService';
+import { getExpenseShares } from './splitUtils';
 import './Friends.css';
 
 const Friends = () => {
@@ -94,19 +95,8 @@ const Friends = () => {
         if (!amount) return;
 
         const payer = expense.addedBy || {};
-        const otherMembers = members.filter((member) => member.uid !== payer.uid);
-        if (otherMembers.length === 0) return;
-
-        const perPersonRaw = amount / members.length;
-        const perPerson = Number(perPersonRaw.toFixed(2));
-        let remainder = Number((amount - perPerson * members.length).toFixed(2));
-
-        otherMembers.forEach((member, index) => {
-          let owed = perPerson;
-          if (index === otherMembers.length - 1 && remainder !== 0) {
-            owed = Number((perPerson + remainder).toFixed(2));
-          }
-
+        getExpenseShares(expense, members).forEach(({ member, share: owed }) => {
+          if (member.uid === payer.uid) return;
           // If payer is current user, others owe user
           if (payer.uid === user.uid) {
             balances[member.uid] = (balances[member.uid] || 0) + owed;
