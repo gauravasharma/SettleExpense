@@ -203,7 +203,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     });
   };
 
-  const handleRecordSettlement = async (amount) => {
+  const handleRecordSettlement = async (amount, method) => {
     if (!settleTarget) return;
     setLoading(true);
     try {
@@ -213,6 +213,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         from: { uid: from.uid, displayName: from.displayName },
         to: { uid: to.uid, displayName: to.displayName },
         amount,
+        method,
         recordedBy: user.uid
       };
       await groupsService.addSettlementToGroup(group.id, settlement);
@@ -225,6 +226,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         from,
         to,
         amount,
+        method,
         recordedBy: { displayName: user.displayName || user.email },
         balances
       });
@@ -973,6 +975,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   <strong>{st.from.displayName}</strong> paid <strong>{st.to.displayName}</strong>
                                   <div className="groups-payment-date">
                                     {new Date(st.createdDate?.seconds ? st.createdDate.seconds * 1000 : st.createdDate).toLocaleDateString()}
+                                    {st.method ? ` · via ${st.method}` : ''}
                                   </div>
                                 </div>
                                 <div className="groups-payment-amt num">${Number(st.amount).toFixed(2)}</div>

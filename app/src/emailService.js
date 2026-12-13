@@ -38,13 +38,13 @@ export const emailService = {
     }),
 
   // `balances` = remaining net balances after the payment: [{ from, to, amount }]
-  sendSettlementSummary: ({ group, from, to, amount, recordedBy, balances }) => {
+  sendSettlementSummary: ({ group, from, to, amount, method, recordedBy, balances }) => {
     const remaining = balances.length
       ? balances.map((b) => `- ${b.from.displayName} owes ${b.to.displayName} ${money(b.amount)}`).join('\n')
       : 'Everyone is settled up. Nothing is owed.';
     const message =
       `${recordedBy.displayName} recorded a payment in "${group.name}":\n\n` +
-      `${from.displayName} paid ${to.displayName} ${money(amount)}\n\n` +
+      `${from.displayName} paid ${to.displayName} ${money(amount)}${method ? ` via ${method}` : ''}\n\n` +
       `Remaining balances:\n${remaining}`;
     const subject = `Payment recorded in "${group.name}": ${from.displayName} paid ${to.displayName} ${money(amount)}`;
     return Promise.all(

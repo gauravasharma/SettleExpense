@@ -4,10 +4,14 @@ import './SettleDialog.css';
 
 const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 
+const METHODS = ['Cash', 'Venmo', 'PayPal', 'Zelle', 'Bank transfer', 'Other'];
+
 const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
   const [value, setValue] = useState(maxAmount.toFixed(2));
+  const [method, setMethod] = useState('Cash');
+  const [otherText, setOtherText] = useState('');
   const amount = Number(value);
-  const valid = amount > 0 && amount <= maxAmount + 0.001;
+  const valid = amount > 0 && amount <= maxAmount + 0.001 && (method !== 'Other' || otherText.trim() !== '');
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !busy) onCancel(); };
@@ -17,7 +21,7 @@ const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
 
   const submit = (e) => {
     e.preventDefault();
-    if (valid && !busy) onConfirm(Math.round(amount * 100) / 100);
+    if (valid && !busy) onConfirm(Math.round(amount * 100) / 100, method === 'Other' ? otherText.trim() : method);
   };
 
   return (
@@ -47,8 +51,34 @@ const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
             autoFocus
           />
         </div>
-        {!valid && value !== '' && (
+        {(amount <= 0 || amount > maxAmount + 0.001) && value !== '' && (
           <div className="sd-error">Enter an amount between $0.01 and {money(maxAmount)}.</div>
+        )}
+        <label className="sd-label sd-label-gap">Paid via</label>
+        <div className="sd-methods" role="radiogroup" aria-label="Payment method">
+          {METHODS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={method === m}
+              className={`sd-method ${method === m ? 'active' : ''}`}
+              onClick={() => setMethod(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+        {method === 'Other' && (
+          <input
+            className="sd-input sd-other"
+            type="text"
+            maxLength={40}
+            placeholder="e.g. Cash App, check"
+            value={otherText}
+            onChange={(e) => setOtherText(e.target.value)}
+            autoFocus
+          />
         )}
         <div className="cd-actions" style={{ marginTop: '1.25rem' }}>
           <button type="button" className="cd-btn cd-cancel" onClick={onCancel} disabled={busy}>Cancel</button>

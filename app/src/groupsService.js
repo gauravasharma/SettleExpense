@@ -131,6 +131,7 @@ export const groupsService = {
           from: settlement.from,
           to: settlement.to,
           amount: Number(Number(settlement.amount).toFixed(2)),
+          ...(settlement.method ? { method: settlement.method } : {}),
           recordedBy: settlement.recordedBy,
           createdDate: new Date()
         })
