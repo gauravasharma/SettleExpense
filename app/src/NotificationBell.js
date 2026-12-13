@@ -13,6 +13,12 @@ const timeAgo = (n) => {
   return `${Math.round(hrs / 24)}d ago`;
 };
 
+const TYPE_ICON = {
+  payment: '⇄',
+  expense: '$',
+  'member-added': '+',
+};
+
 const NotificationBell = () => {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
@@ -26,8 +32,15 @@ const NotificationBell = () => {
 
   useEffect(() => {
     const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const unread = items.filter((n) => !n.read).length;
@@ -52,8 +65,12 @@ const NotificationBell = () => {
             <ul className="nb-list">
               {items.map((n) => (
                 <li key={n.id} className={`nb-item ${n.read ? '' : 'unread'}`} onClick={() => !n.read && notificationsService.markRead(n.id)}>
-                  <div className="nb-msg">{n.message}</div>
-                  <div className="nb-meta">{n.groupName ? `${n.groupName} · ` : ''}{timeAgo(n)}</div>
+                  <div className={`nb-icon ${n.type || ''}`} aria-hidden>{TYPE_ICON[n.type] || '•'}</div>
+                  <div className="nb-text">
+                    <div className="nb-msg">{n.message}</div>
+                    <div className="nb-meta">{n.groupName ? `${n.groupName} · ` : ''}{timeAgo(n)}</div>
+                  </div>
+                  {!n.read && <span className="nb-dot" aria-label="Unread" />}
                 </li>
               ))}
             </ul>
