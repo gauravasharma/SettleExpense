@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { friendsService } from './friendsService';
 import { groupsService } from './groupsService';
@@ -32,31 +32,54 @@ const Friends = () => {
     };
   }, [user]);
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
+  const allUsersRef = useRef(null);
 
-    setSearching(true);
-    try {
-      const results = await friendsService.searchUsers(searchQuery.trim());
-      // Filter out current user and existing friends
-      const filteredResults = results.filter(result => {
-        const isCurrentUser = result.uid === user.uid;
-        const isAlreadyFriend = friends.some(friend =>
-          (friend.senderId === user.uid && friend.receiverId === result.uid) ||
-          (friend.receiverId === user.uid && friend.senderId === result.uid)
-        );
-
-        return !isCurrentUser && !isAlreadyFriend;
-      });
-      setSearchResults(filteredResults);
-    } catch (error) {
-      console.error('Search failed:', error);
-      alert('Search failed. Please try again.');
-    } finally {
+  // Live search: match name or email as the user types
+  useEffect(() => {
+    const term = searchQuery.trim().toLowerCase();
+    if (!term) {
+      setSearchResults([]);
       setSearching(false);
+      return;
     }
-  };
+
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        if (!allUsersRef.current) {
+          allUsersRef.current = await friendsService.getAllUsers();
+        }
+        if (cancelled) return;
+        const matches = allUsersRef.current
+          .filter((u) => {
+            if (u.uid === user.uid) return false;
+            const isFriend = friends.some((fr) =>
+              (fr.senderId === user.uid && fr.receiverId === u.uid) ||
+              (fr.receiverId === user.uid && fr.senderId === u.uid)
+            );
+            if (isFriend) return false;
+            const name = (u.displayName || '').toLowerCase();
+            const email = (u.email || '').toLowerCase();
+            return name.includes(term) || email.includes(term);
+          })
+          .sort((x, y) => {
+            // names that start with the term come first
+            const xs = (x.displayName || '').toLowerCase().startsWith(term) ? 0 : 1;
+            const ys = (y.displayName || '').toLowerCase().startsWith(term) ? 0 : 1;
+            return xs - ys || (x.displayName || '').localeCompare(y.displayName || '');
+          })
+          .slice(0, 8);
+        setSearchResults(matches);
+      } catch (error) {
+        console.error('Search failed:', error);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 200);
+
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [searchQuery, friends, user]);
 
   const computeFriendBalances = () => {
     const balances = {};
@@ -121,8 +144,8 @@ const Friends = () => {
         friendEmail: friendData.email,
         friendPhoto: friendData.photoURL
       });
-      alert('Friend added successfully!');
       setSearchResults(searchResults.filter(result => result.uid !== friendData.uid));
+      setSearchQuery('');
     } catch (error) {
       console.error('Failed to add friend:', error);
       alert(error.message || 'Failed to add friend. Please try again.');
@@ -178,23 +201,28 @@ const Friends = () => {
 
       <section className="fr-section">
         <h3 className="fr-section-title">Add a friend</h3>
-        <form onSubmit={handleSearch} className="fr-form">
+        <div className="fr-form">
           <input
             className="fr-input"
-            type="email"
-            placeholder="Search by email address"
+            type="text"
+            placeholder="Search by name or email"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Friend email address"
+            aria-label="Search people by name or email"
+            autoComplete="off"
           />
-          <button type="submit" disabled={searching} className="fr-btn fr-btn-primary">
-            {searching ? 'Searching...' : 'Search'}
-          </button>
-        </form>
+        </div>
+
+        {searchQuery.trim() && searching && searchResults.length === 0 && (
+          <div className="fr-hint">Searching...</div>
+        )}
+        {searchQuery.trim() && !searching && searchResults.length === 0 && (
+          <div className="fr-hint">No matching people. They need to sign in to SettleExpense once before they can be found.</div>
+        )}
 
         {searchResults.length > 0 && (
           <div className="fr-results">
-            <div className="fr-subtitle">Search results</div>
+            <div className="fr-subtitle">Suggestions</div>
             <ul className="fr-list">
               {searchResults.map((result) => (
                 <li key={result.uid} className="fr-row">

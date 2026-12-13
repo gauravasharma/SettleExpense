@@ -30,6 +30,17 @@ const getFriendRequest = async (userId1, userId2) => {
 };
 
 export const friendsService = {
+  // Load all users once (used for live, case-insensitive name/email search on the client)
+  getAllUsers: async () => {
+    try {
+      const snapshot = await getDocs(collection(db, 'users'));
+      return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (error) {
+      console.error('Error loading users:', error);
+      throw error;
+    }
+  },
+
   // Search users by email
   searchUsers: async (email) => {
     try {
