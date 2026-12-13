@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
+import { emailService } from './emailService';
 import { friendsService } from './friendsService';
 import { FaPencilAlt, FaTrash } from "react-icons/fa";
 import './Groups.css';
@@ -140,6 +141,14 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         email: friend.email,
         photoURL: friend.photoURL
       });
+      const group = groups.find((g) => g.id === selectedGroupId);
+      if (group) {
+        emailService.sendMemberAdded({
+          group,
+          member: friend,
+          addedBy: { displayName: user.displayName || user.email }
+        });
+      }
       notify('Member added successfully!');
       setSearchQuery('');
       setSearchResults([]);
@@ -191,12 +200,24 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setLoading(true);
     try {
       const { group, from, to } = settleTarget;
-      await groupsService.addSettlementToGroup(group.id, {
+      const settlement = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         from: { uid: from.uid, displayName: from.displayName },
         to: { uid: to.uid, displayName: to.displayName },
         amount,
         recordedBy: user.uid
+      };
+      await groupsService.addSettlementToGroup(group.id, settlement);
+      emailService.sendSettlementSummary({
+        group,
+        from,
+        to,
+        amount,
+        recordedBy: { displayName: user.displayName || user.email },
+        balances: computeGroupTotalBalances({
+          ...group,
+          settlements: [...(group.settlements || []), settlement]
+        })
       });
       setSettleTarget(null);
     } catch (error) {
