@@ -21,3 +21,10 @@
   .home-tab { flex: 1; padding: .6rem .5rem; }
   .home-panel { padding: 1rem; border-radius: 12px; }
 }
+
+.home-tab { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
+.home-tab-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+@media (max-width: 480px) {
+  .home-tabs { display: flex; }
+  .home-tab { flex-direction: column; gap: .15rem; font-size: 12px; padding: .5rem .25rem; }
+}

@@ -1,0 +1,14 @@
+.act-empty { margin: 0; color: var(--muted); text-align: center; }
+.act-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.act-item { display: flex; align-items: center; gap: .75rem; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.act-icon { width: 36px; height: 36px; flex: 0 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; background: var(--surface); border: 1px solid var(--border-strong); color: var(--primary); }
+.act-icon.payment { color: var(--positive); }
+.act-body { flex: 1; min-width: 0; }
+.act-msg { font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.act-meta { font-size: 12px; color: var(--muted); margin-top: .15rem; }
+.act-effect { text-align: right; flex: 0 0 auto; }
+.act-effect-label { font-size: 11px; color: var(--muted); }
+.act-effect-amt { font-size: 15px; font-weight: 700; }
+.act-effect.positive .act-effect-amt { color: var(--positive); }
+.act-effect.negative .act-effect-amt { color: var(--negative); }
+.act-none { font-size: 12px; color: var(--faint); }
