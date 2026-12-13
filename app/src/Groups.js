@@ -826,12 +826,13 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
+                            gap: '0.5rem',
                             padding: '0.75rem',
                             backgroundColor: 'var(--surface-2)',
                             borderRadius: 'var(--radius-sm)',
                             border: '1px solid var(--border)'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
                               <img
                                 src={member.photoURL || '/default-avatar.png'}
                                 alt={member.displayName}
@@ -839,10 +840,11 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   width: '32px',
                                   height: '32px',
                                   borderRadius: '50%',
-                                  objectFit: 'cover'
+                                  objectFit: 'cover',
+                                  flexShrink: 0
                                 }}
                               />
-                              <div>
+                              <div style={{ minWidth: 0 }}>
                                 <div style={{ fontWeight: '500', color: 'var(--text)', fontSize: '13px' }}>
                                   {member.displayName}
                                   {member.uid === group.createdBy && (
@@ -851,7 +853,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                     </span>
                                   )}
                                 </div>
-                                <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                                <div style={{ fontSize: '11px', color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                   {member.email}
                                 </div>
                                 <div style={{ fontSize: '11px', marginTop: '0.25rem' }}>
@@ -873,7 +875,9 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   borderRadius: 'var(--radius-sm)',
                                   cursor: 'pointer',
                                   fontSize: '12px',
-                                  fontWeight: '500'
+                                  fontWeight: '500',
+                                  flexShrink: 0,
+                                  whiteSpace: 'nowrap'
                                 }}
                               >
                                 {member.uid === user.uid ? 'Leave' : 'Remove'}
