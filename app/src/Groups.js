@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
 import { friendsService } from './friendsService';
@@ -77,7 +78,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
   const handleCreateGroup = async (e) => {
     e.preventDefault();
     if (!groupName.trim()) {
-      alert('Please enter a group name');
+      notify('Please enter a group name');
       return;
     }
 
@@ -92,13 +93,13 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           photoURL: user.photoURL
         }
       );
-      alert('Group created successfully!');
+      notify('Group created successfully!');
       setGroupName('');
       setGroupDescription('');
       setShowCreateForm(false);
     } catch (error) {
       console.error('Failed to create group:', error);
-      alert('Failed to create group. Please try again.');
+      notify('Failed to create group. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -139,13 +140,13 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         email: friend.email,
         photoURL: friend.photoURL
       });
-      alert('Member added successfully!');
+      notify('Member added successfully!');
       setSearchQuery('');
       setSearchResults([]);
       setShowAddMemberForm(false);
     } catch (error) {
       console.error('Failed to add member:', error);
-      alert('Failed to add member. Please try again.');
+      notify('Failed to add member. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -200,7 +201,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       setSettleTarget(null);
     } catch (error) {
       console.error('Failed to record settlement:', error);
-      alert('Failed to record payment. Please try again.');
+      notify('Failed to record payment. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -224,6 +225,8 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       if (pendingDelete.type === 'group') {
         await groupsService.deleteGroup(pendingDelete.group.id);
         if (expandedGroupId === pendingDelete.group.id) setExpandedGroupId(null);
+      } else if (pendingDelete.type === 'member') {
+        await groupsService.removeMemberFromGroup(pendingDelete.groupId, pendingDelete.memberId);
       } else if (pendingDelete.type === 'settlement') {
         await groupsService.deleteSettlementFromGroup(pendingDelete.groupId, pendingDelete.settlementId);
       } else {
@@ -232,7 +235,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       setPendingDelete(null);
     } catch (error) {
       console.error('Delete failed:', error);
-      alert('Delete failed. Please try again.');
+      notify('Delete failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -252,19 +255,19 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     e.preventDefault();
 
     if (!expenseTitle.trim()) {
-      alert('Please enter an expense title');
+      notify('Please enter an expense title');
       return;
     }
 
     const amount = Number(expenseAmount);
     if (Number.isNaN(amount) || amount <= 0) {
-      alert('Please enter a valid expense amount greater than 0');
+      notify('Please enter a valid expense amount greater than 0');
       return;
     }
 
     const group = groups.find((g) => g.id === expenseGroupId);
     if (!group) {
-      alert('Group not found.');
+      notify('Group not found.');
       return;
     }
 
@@ -284,7 +287,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           addedBy: payer,
           createdDate: expenseCreatedDate || new Date()
         });
-        alert('Expense updated successfully!');
+        notify('Expense updated successfully!');
       } else {
         await groupsService.addExpenseToGroup(expenseGroupId, {
           id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -293,28 +296,29 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           addedBy: payer,
           createdDate: new Date()
         });
-        alert('Expense added successfully!');
+        notify('Expense added successfully!');
       }
       resetExpenseForm();
       setShowAddExpenseForm(false);
     } catch (error) {
       console.error('Failed to save expense:', error);
-      alert('Failed to save expense. Please try again.');
+      notify('Failed to save expense. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRemoveMember = async (groupId, memberId) => {
-    if (!window.confirm('Are you sure you want to remove this member?')) return;
-
-    try {
-      await groupsService.removeMemberFromGroup(groupId, memberId);
-      alert('Member removed successfully!');
-    } catch (error) {
-      console.error('Failed to remove member:', error);
-      alert('Failed to remove member. Please try again.');
-    }
+  const handleRemoveMember = (groupId, memberId) => {
+    const group = groups.find((g) => g.id === groupId);
+    const member = group?.members.find((m) => m.uid === memberId);
+    setPendingDelete({
+      type: 'member',
+      groupId,
+      memberId,
+      title: memberId === user.uid ? 'Leave this group?' : `Remove ${member?.displayName || 'this member'}?`,
+      message: memberId === user.uid ? 'You will no longer see this group.' : 'They will be removed from this group.',
+      confirmLabel: memberId === user.uid ? 'Leave' : 'Remove'
+    });
   };
 
   const toggleGroup = (groupId) => {
@@ -748,7 +752,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                 </div>
                               </div>
                             </div>
-                            {member.uid === user.uid && member.uid !== group.createdBy && (
+                            {member.uid !== group.createdBy && (user.uid === group.createdBy || member.uid === user.uid) && (
                               <button
                                 onClick={() => handleRemoveMember(group.id, member.uid)}
                                 style={{
@@ -762,7 +766,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   fontWeight: '500'
                                 }}
                               >
-                                Leave
+                                {member.uid === user.uid ? 'Leave' : 'Remove'}
                               </button>
                             )}
                           </div>

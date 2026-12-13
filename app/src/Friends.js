@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { friendsService } from './friendsService';
 import { groupsService } from './groupsService';
@@ -148,7 +149,7 @@ const Friends = () => {
       setSearchQuery('');
     } catch (error) {
       console.error('Failed to add friend:', error);
-      alert(error.message || 'Failed to add friend. Please try again.');
+      notify(error.message || 'Failed to add friend. Please try again.');
     } finally {
       setLoading(false);
     }

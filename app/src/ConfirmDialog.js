@@ -19,7 +19,7 @@ const ConfirmDialog = ({ title, message, confirmLabel = 'Delete', busy = false, 
         <div className="cd-actions">
           <button className="cd-btn cd-cancel" onClick={onCancel} disabled={busy} autoFocus>Cancel</button>
           <button className="cd-btn cd-confirm" onClick={onConfirm} disabled={busy}>
-            {busy ? 'Deleting...' : confirmLabel}
+            {busy ? 'Working...' : confirmLabel}
           </button>
         </div>
       </div>

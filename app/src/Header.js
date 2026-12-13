@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { useNavigate } from 'react-router-dom';
 import './Header.css';
@@ -15,7 +16,7 @@ const Header = () => {
       navigate('/');
     } catch (error) {
       console.error('Logout failed:', error);
-      alert('Logout failed. Please try again.');
+      notify('Logout failed. Please try again.');
     }
   };
 

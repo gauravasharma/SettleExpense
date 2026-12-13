@@ -5,6 +5,7 @@ import Login from './Login';
 import Home from './Home';
 import Header from './Header';
 import LoadingIndicator from './LoadingIndicator';
+import { NoticeHost } from './Notice';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -14,11 +15,12 @@ function AppContent() {
   }
 
   if (!user) {
-    return <Login />;
+    return <><NoticeHost /><Login /></>;
   }
 
   return (
     <>
+      <NoticeHost />
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />

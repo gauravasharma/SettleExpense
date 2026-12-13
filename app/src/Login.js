@@ -1,4 +1,5 @@
 import React from 'react';
+import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import './Login.css';
 
@@ -10,7 +11,7 @@ const Login = () => {
       await signInWithGoogle();
     } catch (error) {
       console.error('Login failed:', error);
-      alert('Login failed. Please try again.');
+      notify('Login failed. Please try again.');
     }
   };
 
