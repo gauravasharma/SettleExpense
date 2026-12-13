@@ -110,9 +110,11 @@ export const groupsService = {
           title: expenseData.title,
           amount: roundedAmount,
           addedBy: expenseData.addedBy,
-          createdDate: expenseData.createdDate || new Date()
+          createdDate: expenseData.createdDate || new Date(),
+          ...(expenseData.splitAmong ? { splitAmong: expenseData.splitAmong } : {})
         }),
-        totalAmount: increment(roundedAmount)
+        totalAmount: increment(roundedAmount),
+        archived: false
       });
     } catch (error) {
       console.error('Error adding expense to group:', error);
@@ -139,6 +141,16 @@ export const groupsService = {
     }
   },
 
+  // Archive / unarchive a group
+  setGroupArchived: async (groupId, archived) => {
+    try {
+      await updateDoc(doc(db, 'groups', groupId), { archived });
+    } catch (error) {
+      console.error('Error updating archive state:', error);
+      throw error;
+    }
+  },
+
   // Remove a settlement (undo)
   deleteSettlementFromGroup: async (groupId, settlementId) => {
     try {
@@ -146,7 +158,7 @@ export const groupsService = {
       if (groupSnap.empty) throw new Error('Group not found');
       const groupData = groupSnap.docs[0].data();
       const remaining = (groupData.settlements || []).filter((x) => x.id !== settlementId);
-      await updateDoc(doc(db, 'groups', groupId), { settlements: remaining });
+      await updateDoc(doc(db, 'groups', groupId), { settlements: remaining, archived: false });
     } catch (error) {
       console.error('Error deleting settlement:', error);
       throw error;
@@ -163,21 +175,23 @@ export const groupsService = {
       if (!existingExpense) throw new Error('Expense not found');
 
       const newAmount = Number(updatedExpenseData.amount.toFixed(2));
-      const newExpenses = (groupData.expenses || []).map((expense) =>
-        expense.id === expenseId
-          ? {
-              ...expense,
+      const newExpenses = (groupData.expenses || []).map((expense) => {
+        if (expense.id !== expenseId) return expense;
+        const { splitAmong: _old, ...rest } = expense;
+        return {
+              ...rest,
+              ...(updatedExpenseData.splitAmong ? { splitAmong: updatedExpenseData.splitAmong } : {}),
               title: updatedExpenseData.title,
               amount: newAmount,
               addedBy: updatedExpenseData.addedBy,
               createdDate: updatedExpenseData.createdDate || expense.createdDate
-            }
-          : expense
-      );
+        };
+      });
 
       await updateDoc(doc(db, 'groups', groupId), {
         expenses: newExpenses,
-        totalAmount: increment(newAmount - Number(existingExpense.amount))
+        totalAmount: increment(newAmount - Number(existingExpense.amount)),
+        archived: false
       });
     } catch (error) {
       console.error('Error updating expense in group:', error);

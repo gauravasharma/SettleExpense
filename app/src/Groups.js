@@ -23,6 +23,7 @@ const Groups = () => {
   const [expenseTitle, setExpenseTitle] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
   const [expensePayerUid, setExpensePayerUid] = useState('');
+  const [expenseExcluded, setExpenseExcluded] = useState([]); // member uids NOT sharing this expense
   const [editingExpenseId, setEditingExpenseId] = useState(null);
   const [expenseCreatedDate, setExpenseCreatedDate] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -33,6 +34,7 @@ const Groups = () => {
   const [groupName, setGroupName] = useState('');
   const [groupDescription, setGroupDescription] = useState('');
   const [expandedGroupId, setExpandedGroupId] = useState(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -72,6 +74,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setExpenseTitle('');
     setExpenseAmount('');
     setExpensePayerUid(user?.uid || '');
+    setExpenseExcluded([]);
     setExpenseCreatedDate(null);
     setEditingExpenseId(null);
   };
@@ -179,6 +182,10 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setExpenseTitle(expense.title);
     setExpenseAmount(String(expense.amount));
     setExpensePayerUid(expense.addedBy?.uid || user.uid);
+    const grp = groups.find((g) => g.id === groupId);
+    setExpenseExcluded(expense.splitAmong && grp
+      ? grp.members.filter((m) => !expense.splitAmong.includes(m.uid)).map((m) => m.uid)
+      : []);
     setExpenseCreatedDate(expense.createdDate || new Date());
     setExpandedGroupId(groupId);
   };
@@ -208,17 +215,24 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         recordedBy: user.uid
       };
       await groupsService.addSettlementToGroup(group.id, settlement);
+      const balances = computeGroupTotalBalances({
+        ...group,
+        settlements: [...(group.settlements || []), settlement]
+      });
       emailService.sendSettlementSummary({
         group,
         from,
         to,
         amount,
         recordedBy: { displayName: user.displayName || user.email },
-        balances: computeGroupTotalBalances({
-          ...group,
-          settlements: [...(group.settlements || []), settlement]
-        })
+        balances
       });
+      // Everyone settled up: move the group to the archive
+      if (balances.length === 0 && (group.expenses || []).length > 0) {
+        await groupsService.setGroupArchived(group.id, true);
+        if (expandedGroupId === group.id) setExpandedGroupId(null);
+        notify(`Everyone is settled up in "${group.name}". The group was moved to Archived.`, 'success');
+      }
       setSettleTarget(null);
     } catch (error) {
       console.error('Failed to record settlement:', error);
@@ -299,6 +313,13 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       photoURL: user.photoURL
     };
 
+    const sharing = group.members.filter((m) => !expenseExcluded.includes(m.uid));
+    if (sharing.length === 0) {
+      notify('Select at least one person to split this expense with.');
+      return;
+    }
+    const splitAmong = sharing.length === group.members.length ? null : sharing.map((m) => m.uid);
+
     setLoading(true);
     try {
       if (editingExpenseId) {
@@ -306,6 +327,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           title: expenseTitle.trim(),
           amount: Number(amount.toFixed(2)),
           addedBy: payer,
+          splitAmong,
           createdDate: expenseCreatedDate || new Date()
         });
         notify('Expense updated successfully!');
@@ -315,6 +337,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           title: expenseTitle.trim(),
           amount: Number(amount.toFixed(2)),
           addedBy: payer,
+          splitAmong,
           createdDate: new Date()
         });
         notify('Expense added successfully!');
@@ -356,6 +379,20 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setExpandedGroupId(groupId);
   };
 
+  // Who shares an expense and how much each owes. `splitAmong` (uids) limits the split;
+  // when absent it is split equally among all members. The payer need not be included.
+  const getExpenseShares = (expense, members) => {
+    const amount = Number(expense.amount);
+    let sharing = expense.splitAmong ? members.filter((m) => expense.splitAmong.includes(m.uid)) : members;
+    if (sharing.length === 0) sharing = members;
+    const perPerson = Number((amount / sharing.length).toFixed(2));
+    const remainder = Number((amount - perPerson * sharing.length).toFixed(2));
+    return sharing.map((member, index) => ({
+      member,
+      share: index === sharing.length - 1 ? Number((perPerson + remainder).toFixed(2)) : perPerson
+    }));
+  };
+
   const computeGroupTotalBalances = (group) => {
     const members = group.members || [];
     const expenses = group.expenses || [];
@@ -378,23 +415,11 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       if (!amount) return;
 
       const payer = expense.addedBy || {};
-      const otherMembers = members.filter((member) => member.uid !== payer.uid);
-      if (otherMembers.length === 0) return;
-
-      const perPersonRaw = amount / members.length;
-      const perPerson = Number(perPersonRaw.toFixed(2));
-      let remainder = Number((amount - perPerson * members.length).toFixed(2));
-
-      otherMembers.forEach((member, index) => {
-        let owed = perPerson;
-        if (index === otherMembers.length - 1 && remainder !== 0) {
-          owed = Number((perPerson + remainder).toFixed(2));
-        }
-
+      const shares = getExpenseShares(expense, members);
+      shares.forEach(({ member, share }) => {
+        if (member.uid === payer.uid) return;
         const key = `${member.uid}-${payer.uid}`;
-        if (balances[key]) {
-          balances[key].amount += owed;
-        }
+        if (balances[key]) balances[key].amount += share;
       });
     });
 
@@ -454,15 +479,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       const amount = Number(expense.amount);
       if (!amount) return;
 
-      const perPersonRaw = amount / members.length;
-      const perPerson = Number(perPersonRaw.toFixed(2));
-      let remainder = Number((amount - perPerson * members.length).toFixed(2));
-
-      members.forEach((member, index) => {
-        let share = perPerson;
-        if (index === members.length - 1 && remainder !== 0) {
-          share = Number((perPerson + remainder).toFixed(2));
-        }
+      getExpenseShares(expense, members).forEach(({ member, share }) => {
         totals[member.uid].owed += share;
       });
 
@@ -474,6 +491,8 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
     return totals;
   };
+
+  const visibleGroups = groups.filter((g) => Boolean(g.archived) === showArchived);
 
   return (
     <div>
@@ -544,14 +563,23 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
       {/* Groups List */}
       <div className="groups-list-wrap">
-        <h4 style={{ margin: '0 0 1rem 0', color: 'var(--text)' }}>Your Groups</h4>
-        {groups.length === 0 ? (
+        <div className="groups-tabs" role="tablist">
+          <button role="tab" aria-selected={!showArchived} className={`groups-tab ${!showArchived ? 'active' : ''}`} onClick={() => setShowArchived(false)}>
+            Active ({groups.filter((g) => !g.archived).length})
+          </button>
+          <button role="tab" aria-selected={showArchived} className={`groups-tab ${showArchived ? 'active' : ''}`} onClick={() => setShowArchived(true)}>
+            Archived ({groups.filter((g) => g.archived).length})
+          </button>
+        </div>
+        {visibleGroups.length === 0 ? (
           <p style={{ margin: 0, color: 'var(--muted)', textAlign: 'center' }}>
-            No groups yet. Create your first group to get started!
+            {showArchived
+              ? 'No archived groups. Groups move here once everyone is settled up.'
+              : 'No groups yet. Create your first group to get started!'}
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {groups.map((group) => {
+            {visibleGroups.map((group) => {
               const isExpanded = expandedGroupId === group.id;
               const totals = computeMemberTotals(group);
               return (
@@ -646,6 +674,26 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                 </option>
                               ))}
                             </select>
+                          </div>
+                          <div className="gf-field">
+                            <label className="gf-label">Split between</label>
+                            <div className="gf-split">
+                              {(group.members || []).map((member) => (
+                                <label key={member.uid} className="gf-split-item">
+                                  <input
+                                    type="checkbox"
+                                    checked={!expenseExcluded.includes(member.uid)}
+                                    onChange={() => setExpenseExcluded((prev) =>
+                                      prev.includes(member.uid) ? prev.filter((id) => id !== member.uid) : [...prev, member.uid]
+                                    )}
+                                  />
+                                  {member.displayName}
+                                </label>
+                              ))}
+                            </div>
+                            <div className="gf-hint">
+                              Untick the payer to make others owe the full amount.
+                            </div>
                           </div>
                           <div className="gf-row">
                             <div className="gf-field gf-grow">

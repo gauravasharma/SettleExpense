@@ -885,3 +885,11 @@
   .groups-balance-line { flex-basis: calc(100% - 90px); }
   .groups-settle-btn { width: 100%; min-height: 42px; }
 }
+
+.gf-split { display: flex; flex-wrap: wrap; gap: .5rem; }
+.gf-split-item { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); font-size: 13px; cursor: pointer; }
+.gf-hint { margin-top: .4rem; font-size: 12px; color: var(--muted); }
+
+.groups-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.groups-tab { padding: .5rem 1rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.groups-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
