@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { useNavigate } from 'react-router-dom';
+import NotificationBell from './NotificationBell';
 import './Header.css';
 
 const Header = () => {
@@ -47,6 +48,7 @@ const Header = () => {
 
       {user && (
         <div className="header-user-section" ref={dropdownRef}>
+          <NotificationBell />
           <button
             className="header-avatar-btn"
             onClick={toggleDropdown}

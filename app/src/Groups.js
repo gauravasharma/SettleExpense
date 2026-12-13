@@ -4,6 +4,7 @@ import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
 import { emailService } from './emailService';
 import { getExpenseShares } from './splitUtils';
+import { notificationsService } from './notificationsService';
 import { friendsService } from './friendsService';
 import { FaPencilAlt, FaTrash } from "react-icons/fa";
 import './Groups.css';
@@ -147,6 +148,12 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       });
       const group = groups.find((g) => g.id === selectedGroupId);
       if (group) {
+        notificationsService.create(friend.uid, {
+          type: 'member-added',
+          groupId: group.id,
+          groupName: group.name,
+          message: `${user.displayName || user.email} added you to the group "${group.name}".`
+        });
         emailService.sendMemberAdded({
           group,
           member: friend,
@@ -221,6 +228,15 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         ...group,
         settlements: [...(group.settlements || []), settlement]
       });
+      const who = user.displayName || user.email;
+      [from, to].filter((p) => p.uid !== user.uid).forEach((p) =>
+        notificationsService.create(p.uid, {
+          type: 'payment',
+          groupId: group.id,
+          groupName: group.name,
+          message: `${who} recorded a payment: ${from.displayName} paid ${to.displayName} $${Number(amount).toFixed(2)}${method ? ` via ${method}` : ''}.`
+        })
+      );
       emailService.sendSettlementSummary({
         group,
         from,
@@ -335,13 +351,33 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         });
         notify('Expense updated successfully!');
       } else {
-        await groupsService.addExpenseToGroup(expenseGroupId, {
+        const newExpense = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
           title: expenseTitle.trim(),
           amount: Number(amount.toFixed(2)),
           addedBy: payer,
           splitAmong,
           createdDate: new Date()
+        };
+        await groupsService.addExpenseToGroup(expenseGroupId, newExpense);
+
+        // Tell everyone involved (except the person who added it)
+        const who = user.displayName || user.email;
+        const total = `$${newExpense.amount.toFixed(2)}`;
+        const shares = getExpenseShares(newExpense, group.members);
+        const recipients = new Set([payer.uid, ...shares.map((x) => x.member.uid)]);
+        recipients.delete(user.uid);
+        recipients.forEach((uid) => {
+          const mine = shares.find((x) => x.member.uid === uid);
+          let message = `${who} added "${newExpense.title}" (${total}) in "${group.name}".`;
+          if (uid === payer.uid) message += ' Paid by you.';
+          if (mine && uid !== payer.uid) message += ` Your share: $${mine.share.toFixed(2)}.`;
+          notificationsService.create(uid, {
+            type: 'expense',
+            groupId: group.id,
+            groupName: group.name,
+            message
+          });
         });
         notify('Expense added successfully!');
       }
