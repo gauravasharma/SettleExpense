@@ -542,19 +542,27 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         />
       )}
       <div className="groups-header">
-        <h3 className="groups-title">Groups</h3>
+        <div className="groups-tabs" role="tablist">
+          <button role="tab" aria-selected={!showArchived} className={`groups-tab ${!showArchived ? 'active' : ''}`} onClick={() => setShowArchived(false)}>
+            Active ({groups.filter((g) => !g.archived).length})
+          </button>
+          <button role="tab" aria-selected={showArchived} className={`groups-tab ${showArchived ? 'active' : ''}`} onClick={() => setShowArchived(true)}>
+            Archived ({groups.filter((g) => g.archived).length})
+          </button>
+        </div>
         <button
           onClick={() => setShowCreateForm(!showCreateForm)}
-          className="groups-create-btn"
+          className={`groups-add-fab ${showCreateForm ? 'open' : ''}`}
+          title={showCreateForm ? 'Cancel' : 'Create group'}
+          aria-label={showCreateForm ? 'Cancel' : 'Create group'}
         >
-          {showCreateForm ? 'Cancel' : '+ Create Group'}
+          +
         </button>
       </div>
 
       {/* Create Group Form */}
       {showCreateForm && (
         <div className="groups-form-section">
-          <h4 className="groups-form-title">Create New Group</h4>
           <form onSubmit={handleCreateGroup}>
             <div className="groups-form-group">
               <input
@@ -588,14 +596,6 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
       {/* Groups List */}
       <div className="groups-list-wrap">
-        <div className="groups-tabs" role="tablist">
-          <button role="tab" aria-selected={!showArchived} className={`groups-tab ${!showArchived ? 'active' : ''}`} onClick={() => setShowArchived(false)}>
-            Active ({groups.filter((g) => !g.archived).length})
-          </button>
-          <button role="tab" aria-selected={showArchived} className={`groups-tab ${showArchived ? 'active' : ''}`} onClick={() => setShowArchived(true)}>
-            Archived ({groups.filter((g) => g.archived).length})
-          </button>
-        </div>
         {visibleGroups.length === 0 ? (
           <p style={{ margin: 0, color: 'var(--muted)', textAlign: 'center' }}>
             {showArchived
