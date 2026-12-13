@@ -334,7 +334,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
     const sharing = group.members.filter((m) => !expenseExcluded.includes(m.uid));
     if (sharing.length === 0) {
-      notify('Select at least one person to split this expense with.');
+      notify('Please select at least one person to split this expense with.');
       return;
     }
     const splitAmong = sharing.length === group.members.length ? null : sharing.map((m) => m.uid);
@@ -433,7 +433,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       });
     });
 
-    if (members.length <= 1) return balances;
+    if (members.length <= 1) return [];
 
     expenses.forEach((expense) => {
       const amount = Number(expense.amount);
@@ -607,10 +607,17 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
             {visibleGroups.map((group) => {
               const isExpanded = expandedGroupId === group.id;
               const totals = computeMemberTotals(group);
+              const myNet = computeGroupTotalBalances(group).reduce((sum, b) => {
+                if (b.to.uid === user.uid) return sum + b.amount;
+                if (b.from.uid === user.uid) return sum - b.amount;
+                return sum;
+              }, 0);
+              const myNetRounded = Math.round(myNet * 100) / 100;
+              const createdTooltip = `Created by ${group.creatorInfo?.displayName || 'unknown'} on ${new Date(group.createdDate?.seconds ? group.createdDate.seconds * 1000 : group.createdDate).toLocaleDateString()}`;
               return (
                 <div key={group.id} className="groups-item">
                   <div style={{ marginBottom: '1rem' }}>
-                    <div className="groups-card-top">
+                    <div className="groups-card-top" title={createdTooltip}>
                       <div
                         className="groups-card-row-title"
                         onClick={() => toggleGroup(group.id)}
@@ -622,10 +629,18 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                       </div>
                     </div>
                     <div className="groups-card-bottom">
-                      <div className="groups-card-bottom-left">
+                      <div className="groups-card-bottom-left" title={createdTooltip}>
                         <div className="groups-card-row-meta">
-                          <span>Members: {group.members.length}</span>
-                          <span>{new Date(group.createdDate.seconds ? group.createdDate.seconds * 1000 : group.createdDate).toLocaleDateString()}</span>
+                          <span className={`groups-card-balance ${myNetRounded > 0 ? 'positive' : myNetRounded < 0 ? 'negative' : 'settled'}`}>
+                            {myNetRounded > 0
+                              ? `You're owed $${myNetRounded.toFixed(2)}`
+                              : myNetRounded < 0
+                                ? `You owe $${Math.abs(myNetRounded).toFixed(2)}`
+                                : 'Settled up'}
+                          </span>
+                          <span className="groups-card-sub">
+                            ${Number(group.totalAmount || 0).toFixed(2)} total · {group.members.length} member{group.members.length === 1 ? '' : 's'}
+                          </span>
                         </div>
                       </div>
                       <div className="groups-card-row-actions">
@@ -675,6 +690,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                         color: 'var(--faint)'
                       }}>
                         <span>Created by: {group.creatorInfo.displayName}</span>
+                        <span>Created on: {new Date(group.createdDate?.seconds ? group.createdDate.seconds * 1000 : group.createdDate).toLocaleDateString()}</span>
                       </div>
                     )}
                   </div>

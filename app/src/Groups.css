@@ -893,3 +893,22 @@
 .groups-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; }
 .groups-tab { padding: .5rem 1rem; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
 .groups-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* Mobile: meta on the left, the three action icons in one row on the right */
+@media (max-width: 480px) {
+  .groups-card-bottom { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: .5rem; }
+  .groups-card-bottom-left { flex: 1 1 auto; min-width: 0; }
+  .groups-card-row-meta { flex-direction: column; align-items: flex-start; gap: .1rem; }
+  .groups-card-row-actions { flex: 0 0 auto; flex-wrap: nowrap; justify-content: flex-end; gap: .4rem; }
+  .groups-expand-btn, .groups-add-expense-btn, .groups-add-member-btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; }
+  .groups-card-row-actions .btn-icon { margin-right: 0; width: 20px; height: 20px; }
+}
+
+.groups-card-row-meta { flex-direction: column; align-items: flex-start; gap: .15rem; }
+.groups-card-balance { font-weight: 600; font-size: 13px; }
+.groups-card-balance.positive { color: var(--positive); }
+.groups-card-balance.negative { color: var(--negative); }
+.groups-card-balance.settled { color: var(--muted); }
+.groups-card-balance { white-space: nowrap; }
+.groups-card-sub { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.groups-card-bottom-left, .groups-card-row-meta { min-width: 0; max-width: 100%; }

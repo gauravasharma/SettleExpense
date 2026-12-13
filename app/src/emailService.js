@@ -9,6 +9,11 @@ const money = (n) => `$${Number(n).toFixed(2)}`;
 // Generic send. The EmailJS template should use: {{to_email}}, {{to_name}}, {{subject}}, {{message}}.
 // Never throws: email is best-effort and must not break the app action that triggered it.
 const send = async ({ toEmail, toName, subject, message }) => {
+  // Only send from the deployed (production) build, never from `npm start`.
+  if (process.env.NODE_ENV !== 'production') {
+    console.info(`[email skipped in development] to=${toEmail} subject="${subject}"`);
+    return false;
+  }
   if (!SERVICE_ID || !TEMPLATE_ID || !PUBLIC_KEY || !toEmail) return false;
   try {
     await emailjs.send(

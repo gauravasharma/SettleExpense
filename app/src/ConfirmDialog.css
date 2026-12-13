@@ -16,3 +16,4 @@
 @media (max-width: 480px) { .cd-actions { flex-direction: column-reverse; } }
 .cd-icon-ok { background: var(--primary-soft, #dcfce7); color: var(--primary); }
 .sd-confirm { background: var(--primary); color: #fff; border: 0; }
+.cd-icon-warn { background: #fef3c7; color: #b45309; }
