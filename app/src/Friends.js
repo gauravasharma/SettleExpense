@@ -290,20 +290,20 @@ const Friends = () => {
           <div className="fr-summary">
             <div className="fr-stat">
               <div className="fr-stat-label">You are owed</div>
-              <div className="fr-stat-value positive num">{fmt(totalOwedToYou)}</div>
-              <div className="fr-stat-sub">{owesYou.length ? `from ${owesYou.length} ${owesYou.length === 1 ? 'friend' : 'friends'}` : 'nobody owes you'}</div>
+              <div className={`fr-stat-value num ${totalOwedToYou > 0 ? 'positive' : ''}`}>{fmt(totalOwedToYou)}</div>
+              {owesYou.length > 0 && <div className="fr-stat-sub">from {owesYou.length} {owesYou.length === 1 ? 'friend' : 'friends'}</div>}
             </div>
             <div className="fr-stat">
               <div className="fr-stat-label">You owe</div>
-              <div className="fr-stat-value negative num">{fmt(totalYouOwe)}</div>
-              <div className="fr-stat-sub">{youOwe.length ? `to ${youOwe.length} ${youOwe.length === 1 ? 'friend' : 'friends'}` : 'you owe nobody'}</div>
+              <div className={`fr-stat-value num ${totalYouOwe > 0 ? 'negative' : ''}`}>{fmt(totalYouOwe)}</div>
+              {youOwe.length > 0 && <div className="fr-stat-sub">to {youOwe.length} {youOwe.length === 1 ? 'friend' : 'friends'}</div>}
             </div>
             <div className="fr-stat">
               <div className="fr-stat-label">Net balance</div>
               <div className={`fr-stat-value num ${net > 0 ? 'positive' : net < 0 ? 'negative' : ''}`}>
                 {net < 0 ? '-' : net > 0 ? '+' : ''}{fmt(net)}
               </div>
-              <div className="fr-stat-sub">{hasBalance ? `${owesYou.length + youOwe.length} unsettled` : 'all settled'}</div>
+              {hasBalance && <div className="fr-stat-sub">{owesYou.length + youOwe.length} unsettled</div>}
             </div>
           </div>
 
