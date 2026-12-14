@@ -5,7 +5,11 @@ import { computeGroupTotalBalances } from './splitUtils';
 
 // Records a payment from `from` to `to` in `group`, notifies/emails the other
 // people involved and reports whether everyone is now settled.
-export const recordSettlement = async ({ group, from, to, amount, method, user }) => {
+export const recordSettlement = async ({ group, from: fromParty, to: toParty, amount, method, user }) => {
+  // Callers may pass just { uid, displayName }; take the full member (with email) from the group.
+  const full = (p) => ({ ...(group.members || []).find((m) => m.uid === p.uid), ...p });
+  const from = full(fromParty);
+  const to = full(toParty);
   const settlement = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     from: { uid: from.uid, displayName: from.displayName },
