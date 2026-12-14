@@ -121,6 +121,14 @@ const Friends = () => {
     return `${Math.floor(days / 365)}y ago`;
   };
 
+  const span = (t) => {
+    const days = Math.floor((Date.now() - t) / 86400000);
+    if (days < 1) return 'today';
+    if (days < 30) return `${days}d`;
+    if (days < 365) return `${Math.floor(days / 30)}mo`;
+    return `${Math.floor(days / 365)}y`;
+  };
+
   // Per-friend picture built from the shared groups: net balance, per-group
   // breakdown, last activity, number of shared expenses and oldest unsettled item.
   const people = useMemo(() => {
@@ -175,16 +183,6 @@ const Friends = () => {
   const lists = { owes: owesYou, owe: youOwe, all: [...owesYou, ...youOwe, ...[...settled].sort(byName)] };
   const rows = lists[tab] || [];
 
-  const unsettled = [...owesYou, ...youOwe].filter((p) => p.oldest !== Infinity);
-  const oldest = unsettled.sort((a, b) => a.oldest - b.oldest)[0];
-  const mostActive = [...people].sort((a, b) => b.shared - a.shared)[0];
-  const stats = [
-    { label: 'Owes you most', ...(owesYou[0] ? { name: owesYou[0].data.displayName, value: fmt(owesYou[0].amount) } : { empty: 'Nobody' }) },
-    { label: 'You owe most', ...(youOwe[0] ? { name: youOwe[0].data.displayName, value: fmt(youOwe[0].amount) } : { empty: 'Nobody' }) },
-    { label: 'Oldest unsettled', ...(oldest ? { name: oldest.data.displayName, value: ago(oldest.oldest) } : { empty: 'None' }) },
-    { label: 'Most shared', ...(mostActive && mostActive.shared > 0 ? { name: mostActive.data.displayName, value: `${mostActive.shared} expense${mostActive.shared === 1 ? '' : 's'}` } : { empty: 'None yet' }) },
-  ];
-
   const me = { uid: user.uid, displayName: user.displayName || user.email };
   const openSettle = (person, entry) => {
     const friendParty = { uid: person.data.uid, displayName: person.data.displayName };
@@ -220,12 +218,14 @@ const Friends = () => {
     const open = expandedUid === p.data.uid;
     const sub = [
       p.groupCount === 0 ? 'No shared groups' : `${p.groupCount} ${p.groupCount === 1 ? 'group' : 'groups'}`,
+      p.shared > 0 ? `${p.shared} ${p.shared === 1 ? 'expense' : 'expenses'}` : null,
       p.last ? ago(p.last) : null
     ].filter(Boolean).join(' \u00b7 ');
+    const tag = p.amount !== 0 && p.oldest !== Infinity ? `Unpaid for ${span(p.oldest)}` : null;
     return (
       <li key={p.id} className="fr-row-wrap">
         <div className="fr-row" onClick={() => p.groups.length > 0 && setExpandedUid(open ? null : p.data.uid)}>
-          <Person person={p.data} sub={sub} />
+          <Person person={p.data} sub={sub} tag={tag} />
           {p.amount === 0 ? (
             <span className="fr-badge settled">Settled up</span>
           ) : (
@@ -253,7 +253,7 @@ const Friends = () => {
     );
   };
 
-  const Person = ({ person, sub }) => (
+  const Person = ({ person, sub, tag }) => (
     <div className="fr-person">
       <img
         className="fr-avatar"
@@ -264,6 +264,7 @@ const Friends = () => {
       <div className="fr-person-text">
         <div className="fr-name">{person.displayName}</div>
         <div className="fr-email">{sub !== undefined ? sub : person.email}</div>
+        {tag && <div className="fr-tag">{tag}</div>}
       </div>
     </div>
   );
@@ -306,16 +307,6 @@ const Friends = () => {
             </div>
           </div>
 
-          <div className="fr-insights">
-            {stats.map((st) => (
-              <div key={st.label} className="fr-insight">
-                <div className="fr-insight-label">{st.label}</div>
-                <div className="fr-insight-text">
-                  {st.empty ? <span>{st.empty}</span> : <><strong>{st.name}</strong> <span>{st.value}</span></>}
-                </div>
-              </div>
-            ))}
-          </div>
         </>
       )}
 
