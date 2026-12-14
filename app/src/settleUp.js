@@ -1,0 +1,43 @@
+import { groupsService } from './groupsService';
+import { emailService } from './emailService';
+import { notificationsService } from './notificationsService';
+import { computeGroupTotalBalances } from './splitUtils';
+
+// Records a payment from `from` to `to` in `group`, notifies/emails the other
+// people involved and reports whether everyone is now settled.
+export const recordSettlement = async ({ group, from, to, amount, method, user }) => {
+  const settlement = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    from: { uid: from.uid, displayName: from.displayName },
+    to: { uid: to.uid, displayName: to.displayName },
+    amount,
+    method,
+    recordedBy: user.uid
+  };
+  await groupsService.addSettlementToGroup(group.id, settlement);
+  const balances = computeGroupTotalBalances({
+    ...group,
+    settlements: [...(group.settlements || []), settlement]
+  });
+  const who = user.displayName || user.email;
+  [from, to].filter((p) => p.uid !== user.uid).forEach((p) =>
+    notificationsService.create(p.uid, {
+      type: 'payment',
+      groupId: group.id,
+      groupName: group.name,
+      message: `${who} recorded a payment: ${from.displayName} paid ${to.displayName} $${Number(amount).toFixed(2)}${method ? ` via ${method}` : ''}.`
+    })
+  );
+  emailService.sendSettlementSummary({
+    group,
+    from,
+    to,
+    amount,
+    method,
+    recordedBy: { displayName: who },
+    balances
+  });
+  const allSettled = balances.length === 0 && (group.expenses || []).length > 0;
+  if (allSettled) await groupsService.setGroupArchived(group.id, true);
+  return { allSettled };
+};

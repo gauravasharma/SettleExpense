@@ -3,7 +3,8 @@ import { notify } from './Notice';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
 import { emailService } from './emailService';
-import { getExpenseShares } from './splitUtils';
+import { getExpenseShares, computeGroupTotalBalances } from './splitUtils';
+import { recordSettlement } from './settleUp';
 import { notificationsService } from './notificationsService';
 import { friendsService } from './friendsService';
 import { FaPencilAlt, FaTrash } from "react-icons/fa";
@@ -215,40 +216,9 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setLoading(true);
     try {
       const { group, from, to } = settleTarget;
-      const settlement = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        from: { uid: from.uid, displayName: from.displayName },
-        to: { uid: to.uid, displayName: to.displayName },
-        amount,
-        method,
-        recordedBy: user.uid
-      };
-      await groupsService.addSettlementToGroup(group.id, settlement);
-      const balances = computeGroupTotalBalances({
-        ...group,
-        settlements: [...(group.settlements || []), settlement]
-      });
-      const who = user.displayName || user.email;
-      [from, to].filter((p) => p.uid !== user.uid).forEach((p) =>
-        notificationsService.create(p.uid, {
-          type: 'payment',
-          groupId: group.id,
-          groupName: group.name,
-          message: `${who} recorded a payment: ${from.displayName} paid ${to.displayName} $${Number(amount).toFixed(2)}${method ? ` via ${method}` : ''}.`
-        })
-      );
-      emailService.sendSettlementSummary({
-        group,
-        from,
-        to,
-        amount,
-        method,
-        recordedBy: { displayName: user.displayName || user.email },
-        balances
-      });
-      // Everyone settled up: move the group to the archive
-      if (balances.length === 0 && (group.expenses || []).length > 0) {
-        await groupsService.setGroupArchived(group.id, true);
+      const { allSettled } = await recordSettlement({ group, from, to, amount, method, user });
+      // Everyone settled up: the group was moved to the archive
+      if (allSettled) {
         if (expandedGroupId === group.id) setExpandedGroupId(null);
         notify(`Everyone is settled up in "${group.name}". The group was moved to Archived.`, 'success');
       }
@@ -416,78 +386,6 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       setShowAddMemberForm(true);
     }
     setExpandedGroupId(groupId);
-  };
-
-  const computeGroupTotalBalances = (group) => {
-    const members = group.members || [];
-    const expenses = group.expenses || [];
-    const balances = {};
-
-    // Initialize balances for all member pairs
-    members.forEach(member1 => {
-      members.forEach(member2 => {
-        if (member1.uid !== member2.uid) {
-          const key = `${member1.uid}-${member2.uid}`;
-          balances[key] = { from: member1, to: member2, amount: 0 };
-        }
-      });
-    });
-
-    if (members.length <= 1) return [];
-
-    expenses.forEach((expense) => {
-      const amount = Number(expense.amount);
-      if (!amount) return;
-
-      const payer = expense.addedBy || {};
-      const shares = getExpenseShares(expense, members);
-      shares.forEach(({ member, share }) => {
-        if (member.uid === payer.uid) return;
-        const key = `${member.uid}-${payer.uid}`;
-        if (balances[key]) balances[key].amount += share;
-      });
-    });
-
-    // Settlements: a payment from X to Y offsets what X owes Y
-    (group.settlements || []).forEach((st) => {
-      const key = `${st.to?.uid}-${st.from?.uid}`;
-      if (balances[key]) balances[key].amount += Number(st.amount) || 0;
-    });
-
-    // Calculate net balances
-    const netBalances = {};
-    Object.values(balances).forEach(balance => {
-      if (balance.amount > 0.005) {
-        const reverseKey = `${balance.to.uid}-${balance.from.uid}`;
-
-        const reverseBalance = balances[reverseKey];
-        const reverseAmount = reverseBalance ? reverseBalance.amount : 0;
-
-        const netAmount = balance.amount - reverseAmount;
-
-        if (netAmount > 0.005) {
-          // from owes to
-          const key = `${balance.from.uid}-${balance.to.uid}`;
-          netBalances[key] = {
-            from: balance.from,
-            to: balance.to,
-            amount: netAmount
-          };
-        } else if (netAmount < -0.005) {
-          // to owes from
-          const key = `${balance.to.uid}-${balance.from.uid}`;
-          netBalances[key] = {
-            from: balance.to,
-            to: balance.from,
-            amount: Math.abs(netAmount)
-          };
-        }
-        // If netAmount === 0, they're settled
-      }
-    });
-
-    // Return as array of net balances
-    return Object.values(netBalances);
   };
 
   const computeMemberTotals = (group) => {
