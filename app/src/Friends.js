@@ -204,7 +204,7 @@ const Friends = () => {
     try {
       const { group, from, to } = settleTarget;
       const { allSettled } = await recordSettlement({ group, from, to, amount, method, user });
-      if (allSettled) notify(`Everyone is settled up in "${group.name}". The group was moved to Archived.`, 'success');
+      if (allSettled) notify(`Everyone is settled up in "${group.name}". The group moved to Settled.`, 'success');
       setSettleTarget(null);
     } catch (error) {
       console.error('Failed to record settlement:', error);

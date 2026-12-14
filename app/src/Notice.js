@@ -2,6 +2,13 @@ import React, { useEffect, useState } from 'react';
 import './ConfirmDialog.css';
 
 let listener = null;
+let toastListener = null;
+
+// Small message that fades away by itself (no click needed). type: 'success' | 'warning' | 'error'
+export const toast = (message, type = 'success') => {
+  if (toastListener) toastListener({ message, type, id: Date.now() });
+  else console.info(message);
+};
 
 // Drop-in replacement for window.alert. Type is inferred when not given:
 // "success" in the text => success, a message starting with "Please" => warning (validation), otherwise error.
@@ -13,6 +20,18 @@ export const notify = (message, type) => {
 
 export const NoticeHost = () => {
   const [notice, setNotice] = useState(null);
+  const [toastMsg, setToastMsg] = useState(null);
+
+  useEffect(() => {
+    toastListener = setToastMsg;
+    return () => { toastListener = null; };
+  }, []);
+
+  useEffect(() => {
+    if (!toastMsg) return undefined;
+    const t = setTimeout(() => setToastMsg(null), 4500);
+    return () => clearTimeout(t);
+  }, [toastMsg]);
 
   useEffect(() => {
     listener = setNotice;
@@ -26,12 +45,20 @@ export const NoticeHost = () => {
     return () => document.removeEventListener('keydown', onKey);
   }, [notice]);
 
-  if (!notice) return null;
+  const toastEl = toastMsg && (
+    <div className={`nt-toast nt-toast-${toastMsg.type}`} role="status" aria-live="polite" onClick={() => setToastMsg(null)}>
+      <span className="nt-toast-icon" aria-hidden>{toastMsg.type === 'success' ? '✓' : toastMsg.type === 'error' ? '✕' : '!'}</span>
+      <span>{toastMsg.message}</span>
+    </div>
+  );
+  if (!notice) return toastEl || null;
   const ok = notice.type === 'success';
   const warn = notice.type === 'warning';
   const close = () => setNotice(null);
 
   return (
+    <>
+    {toastEl}
     <div className="cd-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="cd-dialog" role="alertdialog" aria-modal="true" aria-describedby="nt-msg">
         <div className={`cd-icon ${ok ? 'cd-icon-ok' : warn ? 'cd-icon-warn' : ''}`} aria-hidden>
@@ -46,5 +73,6 @@ export const NoticeHost = () => {
         </div>
       </div>
     </div>
+    </>
   );
 };

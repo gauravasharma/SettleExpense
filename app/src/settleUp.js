@@ -42,6 +42,5 @@ export const recordSettlement = async ({ group, from: fromParty, to: toParty, am
     balances
   });
   const allSettled = balances.length === 0 && (group.expenses || []).length > 0;
-  if (allSettled) await groupsService.setGroupArchived(group.id, true);
   return { allSettled };
 };

@@ -30,17 +30,19 @@ const send = async ({ toEmail, toName, subject, message }) => {
 };
 
 export const emailService = {
-  sendMemberAdded: ({ group, member, addedBy }) =>
-    send({
-      toEmail: member.email,
-      toName: member.displayName,
-      subject: `You were added to "${group.name}" on SettleExpense`,
+  // One reminder per person who owes money in the group. `debts` = [{ to, amount }]
+  sendReminder: ({ group, debtor, debts, sentBy }) => {
+    const lines = debts.map((d) => `- ${d.to.displayName}: ${money(d.amount)}`).join('\n');
+    return send({
+      toEmail: debtor.email,
+      toName: debtor.displayName,
+      subject: `Reminder: you have a balance to settle in "${group.name}"`,
       message:
-        `${addedBy.displayName} added you to the group "${group.name}".\n\n` +
-        `Group members: ${[...group.members.map((m) => m.displayName), member.displayName].join(', ')}\n` +
-        `Total expenses so far: ${money(group.totalAmount || 0)}\n\n` +
-        `Open SettleExpense to see the expenses and your balance.`
-    }),
+        `${sentBy.displayName} sent a reminder about "${group.name}".\n\n` +
+        `You owe:\n${lines}\n\n` +
+        `Open SettleExpense to settle up.`
+    });
+  },
 
   // `balances` = remaining net balances after the payment: [{ from, to, amount }]
   sendSettlementSummary: ({ group, from, to, amount, method, recordedBy, balances }) => {

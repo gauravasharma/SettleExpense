@@ -114,7 +114,7 @@ export const groupsService = {
           ...(expenseData.splitAmong ? { splitAmong: expenseData.splitAmong } : {})
         }),
         totalAmount: increment(roundedAmount),
-        archived: false
+        archivedManually: false
       });
     } catch (error) {
       console.error('Error adding expense to group:', error);
@@ -142,10 +142,19 @@ export const groupsService = {
     }
   },
 
-  // Archive / unarchive a group
+  // Remember when a reminder was last sent so people can't spam the group
+  markReminderSent: async (groupId) => {
+    try {
+      await updateDoc(doc(db, 'groups', groupId), { lastReminderAt: new Date() });
+    } catch (error) {
+      console.error('Error saving reminder time:', error);
+    }
+  },
+
+  // Archive / unarchive a group by hand (the Archived tab). Settled is derived from balances.
   setGroupArchived: async (groupId, archived) => {
     try {
-      await updateDoc(doc(db, 'groups', groupId), { archived });
+      await updateDoc(doc(db, 'groups', groupId), { archivedManually: Boolean(archived) });
     } catch (error) {
       console.error('Error updating archive state:', error);
       throw error;
@@ -159,7 +168,7 @@ export const groupsService = {
       if (groupSnap.empty) throw new Error('Group not found');
       const groupData = groupSnap.docs[0].data();
       const remaining = (groupData.settlements || []).filter((x) => x.id !== settlementId);
-      await updateDoc(doc(db, 'groups', groupId), { settlements: remaining, archived: false });
+      await updateDoc(doc(db, 'groups', groupId), { settlements: remaining, archivedManually: false });
     } catch (error) {
       console.error('Error deleting settlement:', error);
       throw error;
@@ -192,7 +201,7 @@ export const groupsService = {
       await updateDoc(doc(db, 'groups', groupId), {
         expenses: newExpenses,
         totalAmount: increment(newAmount - Number(existingExpense.amount)),
-        archived: false
+        archivedManually: false
       });
     } catch (error) {
       console.error('Error updating expense in group:', error);

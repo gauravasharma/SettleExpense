@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { notify } from './Notice';
+import { notify, toast } from './Notice';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
 import { emailService } from './emailService';
@@ -37,7 +37,8 @@ const Groups = () => {
   const [groupName, setGroupName] = useState('');
   const [groupDescription, setGroupDescription] = useState('');
   const [expandedGroupId, setExpandedGroupId] = useState(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [pendingReminder, setPendingReminder] = useState(null);
+  const [view, setView] = useState('active'); // 'active' | 'settled' | 'archived'
 
   useEffect(() => {
     if (!user) return;
@@ -155,11 +156,6 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           groupName: group.name,
           message: `${user.displayName || user.email} added you to the group "${group.name}".`
         });
-        emailService.sendMemberAdded({
-          group,
-          member: friend,
-          addedBy: { displayName: user.displayName || user.email }
-        });
       }
       notify('Member added successfully!');
       setSearchQuery('');
@@ -220,7 +216,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       // Everyone settled up: the group was moved to the archive
       if (allSettled) {
         if (expandedGroupId === group.id) setExpandedGroupId(null);
-        notify(`Everyone is settled up in "${group.name}". The group was moved to Archived.`, 'success');
+        notify(`Everyone is settled up in "${group.name}". The group moved to Settled.`, 'success');
       }
       setSettleTarget(null);
     } catch (error) {
@@ -415,7 +411,68 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     return totals;
   };
 
-  const visibleGroups = groups.filter((g) => Boolean(g.archived) === showArchived);
+  // Settled = has expenses and nobody owes anything (derived). Archived = put away by hand.
+  const categoryOf = (g) => {
+    if (g.archivedManually) return 'archived';
+    if ((g.expenses || []).length > 0 && computeGroupTotalBalances(g).length === 0) return 'settled';
+    return 'active';
+  };
+  const countOf = (v) => groups.filter((g) => categoryOf(g) === v).length;
+  const visibleGroups = groups.filter((g) => categoryOf(g) === view);
+
+  // Email (and notify in-app) everyone who owes money in this group
+  const handleSendReminders = async (group, balances) => {
+    const last = group.lastReminderAt?.seconds ? group.lastReminderAt.seconds * 1000 : 0;
+    if (Date.now() - last < 60 * 60 * 1000) {
+      toast('A reminder for this group was already sent in the last hour.', 'warning');
+      return;
+    }
+    const byDebtor = {};
+    balances.forEach((b) => {
+      (byDebtor[b.from.uid] = byDebtor[b.from.uid] || { debtor: b.from, debts: [] }).debts.push({ to: b.to, amount: b.amount });
+    });
+    const sentBy = { displayName: user.displayName || user.email };
+    setLoading(true);
+    try {
+      const entries = Object.values(byDebtor);
+      const results = await Promise.all(entries.map(async ({ debtor, debts }) => {
+        const total = debts.reduce((sum, d) => sum + d.amount, 0);
+        notificationsService.create(debtor.uid, {
+          type: 'reminder',
+          groupId: group.id,
+          groupName: group.name,
+          message: `${sentBy.displayName} sent a reminder: you owe $${total.toFixed(2)} in "${group.name}".`
+        });
+        return emailService.sendReminder({ group, debtor, debts, sentBy });
+      }));
+      // The one-hour limit only starts once an email actually went out
+      if (results.some(Boolean)) await groupsService.markReminderSent(group.id);
+      const names = entries.map((e) => e.debtor.displayName.split(' ')[0]);
+      const who = names.length <= 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      if (results.every(Boolean)) {
+        toast(`Reminder sent to ${who} for "${group.name}".`, 'success');
+      } else if (process.env.NODE_ENV !== 'production') {
+        toast(`Reminder sent in the app to ${who}. Emails are only sent from the live site.`, 'warning');
+      } else {
+        toast(`Reminder sent in the app to ${who}, but the email could not be delivered.`, 'error');
+      }
+    } catch (error) {
+      console.error('Failed to send reminders:', error);
+      notify('Failed to send reminders. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleArchive = async (group, archived) => {
+    try {
+      await groupsService.setGroupArchived(group.id, archived);
+      if (archived && expandedGroupId === group.id) setExpandedGroupId(null);
+    } catch (error) {
+      console.error('Failed to update archive state:', error);
+      notify('Could not update the group. Please try again.');
+    }
+  };
 
   return (
     <div>
@@ -427,6 +484,20 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           busy={loading}
           onConfirm={confirmPendingDelete}
           onCancel={() => setPendingDelete(null)}
+        />
+      )}
+      {pendingReminder && (
+        <ConfirmDialog
+          title="Send reminders?"
+          confirmLabel="Send"
+          message={`Everyone who owes money in "${pendingReminder.group.name}" will get an email and an in-app notification.`}
+          busy={loading}
+          onConfirm={async () => {
+            const { group, balances } = pendingReminder;
+            await handleSendReminders(group, balances);
+            setPendingReminder(null);
+          }}
+          onCancel={() => setPendingReminder(null)}
         />
       )}
       {settleTarget && (
@@ -441,12 +512,11 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       )}
       <div className="groups-header">
         <div className="groups-tabs" role="tablist">
-          <button role="tab" aria-selected={!showArchived} className={`groups-tab ${!showArchived ? 'active' : ''}`} onClick={() => setShowArchived(false)}>
-            Active ({groups.filter((g) => !g.archived).length})
-          </button>
-          <button role="tab" aria-selected={showArchived} className={`groups-tab ${showArchived ? 'active' : ''}`} onClick={() => setShowArchived(true)}>
-            Archived ({groups.filter((g) => g.archived).length})
-          </button>
+          {[['active', 'Active'], ['settled', 'Settled'], ['archived', 'Archived']].map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={view === id} className={`groups-tab ${view === id ? 'active' : ''}`} onClick={() => setView(id)}>
+              {label} ({countOf(id)})
+            </button>
+          ))}
         </div>
         <button
           onClick={() => setShowCreateForm(!showCreateForm)}
@@ -496,15 +566,21 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       <div className="groups-list-wrap">
         {visibleGroups.length === 0 ? (
           <p style={{ margin: 0, color: 'var(--muted)', textAlign: 'center' }}>
-            {showArchived
-              ? 'No archived groups. Groups move here once everyone is settled up.'
-              : 'No groups yet. Create your first group to get started!'}
+            {view === 'archived'
+              ? 'No archived groups. Archive a settled group to tuck it away here.'
+              : view === 'settled'
+                ? 'No settled groups yet. Groups appear here once everyone is settled up.'
+                : 'No groups yet. Create your first group to get started!'}
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {visibleGroups.map((group) => {
               const isExpanded = expandedGroupId === group.id;
               const totals = computeMemberTotals(group);
+              // Settled (or archived, which requires settled): read-only except archive and delete
+              const groupBalances = computeGroupTotalBalances(group);
+              const locked = (group.expenses || []).length > 0 && groupBalances.length === 0;
+              const canDelete = group.createdBy === user.uid;
               const myNet = computeGroupTotalBalances(group).reduce((sum, b) => {
                 if (b.to.uid === user.uid) return sum + b.amount;
                 if (b.from.uid === user.uid) return sum - b.amount;
@@ -525,6 +601,19 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                       >
                         <h5 className="groups-card-title">{group.name}</h5>
                       </div>
+                    {groupBalances.length > 0 && (
+                      <button
+                        onClick={() => setPendingReminder({ group, balances: groupBalances })}
+                        className="groups-add-member-btn groups-remind-icon"
+                        title="Send reminder to everyone who owes"
+                        aria-label="Send reminder"
+                        disabled={loading}
+                      >
+                        <svg className="btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                          <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></g>
+                        </svg>
+                      </button>
+                    )}
                     </div>
                     <div className="groups-card-bottom">
                       <div className="groups-card-bottom-left" title={createdTooltip}>
@@ -556,7 +645,8 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                         <button
                           onClick={() => handleAddExpenseButtonClick(group.id)}
                           className="groups-add-expense-btn"
-                          title={expenseGroupId === group.id && showAddExpenseForm ? 'Close add expense' : 'Add expense'}
+                          disabled={locked}
+                          title={locked ? 'This group is settled' : expenseGroupId === group.id && showAddExpenseForm ? 'Close add expense' : 'Add expense'}
                         >
                           <svg className="btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                             <path d="M12 5v14m7-7H5" strokeWidth="2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -566,7 +656,8 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                         <button
                           onClick={() => handleAddMemberButtonClick(group.id)}
                           className="groups-add-member-btn"
-                          title={selectedGroupId === group.id && showAddMemberForm ? 'Close add member' : 'Add member'}
+                          disabled={locked}
+                          title={locked ? 'This group is settled' : selectedGroupId === group.id && showAddMemberForm ? 'Close add member' : 'Add member'}
                         >
                           <svg className="btn-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                             <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-.5A5.5 5.5 0 0 1 8 14h2a5.5 5.5 0 0 1 5.5 5.5v.5" /><path d="M19 8v6M16 11h6" /></g>
@@ -596,7 +687,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                 {isExpanded && (
                   <div>
                     {/* Add Expense Form */}
-                    {expenseGroupId === group.id && showAddExpenseForm && (
+                    {!locked && expenseGroupId === group.id && showAddExpenseForm && (
                       <div className="gf-panel gf-expense">
                         <h6 className="gf-title">{editingExpenseId ? 'Edit Expense' : 'Add Expense'}</h6>
                         <form onSubmit={handleSaveExpense} className="gf-form">
@@ -667,7 +758,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                     )}
 
                     {/* Add Member Form */}
-                    {selectedGroupId === group.id && showAddMemberForm && (
+                    {!locked && selectedGroupId === group.id && showAddMemberForm && (
                       <div className="gf-panel gf-member">
                         <h6 className="gf-title">Add a member</h6>
                         <input
@@ -762,7 +853,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                 </div>
                               </div>
                             </div>
-                            {member.uid !== group.createdBy && (user.uid === group.createdBy || member.uid === user.uid) && (
+                            {!locked && member.uid !== group.createdBy && (user.uid === group.createdBy || member.uid === user.uid) && (
                               <button
                                 onClick={() => handleRemoveMember(group.id, member.uid)}
                                 style={{
@@ -833,7 +924,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
         </div>
 
         {/* Icons bottom-right */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        {!locked && <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <button
             onClick={() => handleEditExpense(group.id, expense)}
             style={{
@@ -867,7 +958,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           >
             <FaTrash size={14} />
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   ))}
@@ -885,7 +976,14 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                       borderRadius: 'var(--radius)',
                       border: '1px solid var(--border)'
                     }}>
-                      <h6 style={{ margin: '0 0 0.75rem 0', color: 'var(--text)' }}>Balances</h6>
+                      <div className="groups-balances-head">
+                        <h6 style={{ margin: 0, color: 'var(--text)' }}>Balances</h6>
+                        {groupBalances.length > 0 && (
+                          <button className="groups-remind-btn" onClick={() => setPendingReminder({ group, balances: groupBalances })} disabled={loading}>
+                            Send reminder
+                          </button>
+                        )}
+                      </div>
                       {(() => {
                         const balances = computeGroupTotalBalances(group);
 
@@ -912,7 +1010,14 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                             })}
                           </div>
                         ) : (
-                          <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>All settled up!</p>
+                          <div className="groups-settled-row">
+                            <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>All settled up!</p>
+                            {group.archivedManually ? (
+                              <button className="groups-archive-btn" onClick={() => handleArchive(group, false)}>Unarchive</button>
+                            ) : (
+                              <button className="groups-archive-btn" onClick={() => handleArchive(group, true)}>Archive</button>
+                            )}
+                          </div>
                         );
                       })()}
                     </div>
@@ -933,7 +1038,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   </div>
                                 </div>
                                 <div className="groups-payment-amt num">${Number(st.amount).toFixed(2)}</div>
-                                {st.recordedBy === user.uid && (
+                                {!locked && st.recordedBy === user.uid && (
                                   <button
                                     className="groups-payment-undo"
                                     onClick={() => handleDeleteSettlement(group.id, st.id)}
@@ -949,7 +1054,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                       </div>
                     )}
 
-                    {group.createdBy === user.uid && (
+                    {canDelete && (
                       <div className="groups-danger-zone">
                         <div className="groups-danger-text">
                           <div className="groups-danger-title">Delete this group</div>

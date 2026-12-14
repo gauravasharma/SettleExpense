@@ -17,6 +17,7 @@ const TYPE_ICON = {
   payment: '⇄',
   expense: '$',
   'member-added': '+',
+  reminder: '!',
 };
 
 const NotificationBell = () => {
