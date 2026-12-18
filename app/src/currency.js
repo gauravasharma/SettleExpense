@@ -6,6 +6,7 @@ export const CURRENCIES = {
     locale: 'en-US',
     symbol: '$',
     label: 'US Dollar',
+    country: 'United States',
     methods: ['Cash', 'Venmo', 'PayPal', 'Zelle', 'Bank transfer', 'Other'],
     otherHint: 'e.g. Cash App, check'
   },
@@ -14,6 +15,7 @@ export const CURRENCIES = {
     locale: 'en-IN',
     symbol: '₹',
     label: 'Indian Rupee',
+    country: 'India',
     methods: ['UPI', 'Cash', 'Google Pay', 'PhonePe', 'Paytm', 'Bank transfer', 'Other'],
     otherHint: 'e.g. Amazon Pay, cheque'
   }

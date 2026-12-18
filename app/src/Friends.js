@@ -7,6 +7,9 @@ import { getExpenseShares, computeGroupTotalBalances } from './splitUtils';
 import { recordSettlement } from './settleUp';
 import { formatMoney, groupCurrency } from './currency';
 import SettleDialog from './SettleDialog';
+import Flag from './Flag';
+import { db } from './firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import './Friends.css';
 
 const Friends = () => {
@@ -21,6 +24,7 @@ const Friends = () => {
   const [tabSel, setTabSel] = useState(null);
   const [expandedUid, setExpandedUid] = useState(null);
   const [settleTarget, setSettleTarget] = useState(null);
+  const [friendCur, setFriendCur] = useState({}); // uid -> currency, for the country flag
 
   useEffect(() => {
     if (!user) return;
@@ -40,6 +44,21 @@ const Friends = () => {
       unsubscribeGroups();
     };
   }, [user]);
+
+  // Friend records don't carry currency; read it from each friend's user doc once.
+  useEffect(() => {
+    if (!user) return undefined;
+    const uids = friends
+      .map((f) => (f.senderId === user.uid ? f.receiverData : f.senderData)?.uid)
+      .filter((uid) => uid && !(uid in friendCur));
+    if (uids.length === 0) return undefined;
+    let cancelled = false;
+    Promise.all(uids.map((uid) => getDoc(doc(db, 'users', uid))
+      .then((snap) => [uid, snap.exists() ? snap.data().currency || null : null])
+      .catch(() => [uid, null])))
+      .then((pairs) => { if (!cancelled) setFriendCur((prev) => ({ ...prev, ...Object.fromEntries(pairs) })); });
+    return () => { cancelled = true; };
+  }, [friends, user, friendCur]);
 
   const allUsersRef = useRef(null);
 
@@ -296,7 +315,10 @@ const Friends = () => {
         referrerPolicy="no-referrer"
       />
       <div className="fr-person-text">
-        <div className="fr-name">{person.displayName}</div>
+        <div className="fr-name">
+          <span className="fr-name-text">{person.displayName}</span>
+          <Flag code={person.currency || friendCur[person.uid]} className="fr-flag" />
+        </div>
         <div className="fr-email">{sub !== undefined ? sub : person.email}</div>
         {tag && <div className="fr-tag">{tag}</div>}
       </div>
