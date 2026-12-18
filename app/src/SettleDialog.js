@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import './ConfirmDialog.css';
 import './SettleDialog.css';
+import { useAuth } from './AuthContext';
+import { getCurrency, formatMoney } from './currency';
 
-const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-
-const METHODS = ['Cash', 'Venmo', 'PayPal', 'Zelle', 'Bank transfer', 'Other'];
-
-const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
+// `currency` is the group's currency; falls back to the viewer's.
+const SettleDialog = ({ from, to, maxAmount, currency: groupCur, busy, onConfirm, onCancel }) => {
+  const { currency } = useAuth();
+  const cur = getCurrency(groupCur || currency);
+  const money = (n) => formatMoney(n, cur.code);
   const [value, setValue] = useState(maxAmount.toFixed(2));
-  const [method, setMethod] = useState('Cash');
+  const [method, setMethod] = useState(cur.methods[0]);
   const [otherText, setOtherText] = useState('');
   const amount = Number(value);
   const valid = amount > 0 && amount <= maxAmount + 0.001 && (method !== 'Other' || otherText.trim() !== '');
@@ -35,9 +37,9 @@ const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
           Record a payment from <strong>{from.displayName}</strong> to <strong>{to.displayName}</strong>.
           Outstanding: <strong>{money(maxAmount)}</strong>.
         </p>
-        <label className="sd-label" htmlFor="sd-amount">Amount paid (USD)</label>
+        <label className="sd-label" htmlFor="sd-amount">Amount paid ({cur.code})</label>
         <div className="sd-input-wrap">
-          <span className="sd-prefix">$</span>
+          <span className="sd-prefix">{cur.symbol}</span>
           <input
             id="sd-amount"
             className="sd-input"
@@ -52,11 +54,11 @@ const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
           />
         </div>
         {(amount <= 0 || amount > maxAmount + 0.001) && value !== '' && (
-          <div className="sd-error">Enter an amount between $0.01 and {money(maxAmount)}.</div>
+          <div className="sd-error">Enter an amount between {money(0.01)} and {money(maxAmount)}.</div>
         )}
         <label className="sd-label sd-label-gap">Paid via</label>
         <div className="sd-methods" role="radiogroup" aria-label="Payment method">
-          {METHODS.map((m) => (
+          {cur.methods.map((m) => (
             <button
               key={m}
               type="button"
@@ -74,7 +76,7 @@ const SettleDialog = ({ from, to, maxAmount, busy, onConfirm, onCancel }) => {
             className="sd-input sd-other"
             type="text"
             maxLength={40}
-            placeholder="e.g. Cash App, check"
+            placeholder={cur.otherHint}
             value={otherText}
             onChange={(e) => setOtherText(e.target.value)}
             autoFocus

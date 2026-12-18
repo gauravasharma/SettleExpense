@@ -2,10 +2,12 @@ import { groupsService } from './groupsService';
 import { emailService } from './emailService';
 import { notificationsService } from './notificationsService';
 import { computeGroupTotalBalances } from './splitUtils';
+import { formatMoney, groupCurrency } from './currency';
 
 // Records a payment from `from` to `to` in `group`, notifies/emails the other
 // people involved and reports whether everyone is now settled.
 export const recordSettlement = async ({ group, from: fromParty, to: toParty, amount, method, user }) => {
+  const currency = groupCurrency(group);
   // Callers may pass just { uid, displayName }; take the full member (with email) from the group.
   const full = (p) => ({ ...(group.members || []).find((m) => m.uid === p.uid), ...p });
   const from = full(fromParty);
@@ -29,7 +31,7 @@ export const recordSettlement = async ({ group, from: fromParty, to: toParty, am
       type: 'payment',
       groupId: group.id,
       groupName: group.name,
-      message: `${who} recorded a payment: ${from.displayName} paid ${to.displayName} $${Number(amount).toFixed(2)}${method ? ` via ${method}` : ''}.`
+      message: `${who} recorded a payment: ${from.displayName} paid ${to.displayName} ${formatMoney(amount, currency)}${method ? ` via ${method}` : ''}.`
     })
   );
   emailService.sendSettlementSummary({

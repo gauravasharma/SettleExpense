@@ -3,7 +3,7 @@ import { collection, addDoc, query, where, onSnapshot, doc, updateDoc, writeBatc
 
 export const notificationsService = {
   // Create a notification for one user. Best-effort: never throws.
-  create: async (userId, { type, message, groupId, groupName }) => {
+  create: async (userId, { type, message, groupId, groupName, currency }) => {
     if (!userId) return;
     try {
       await addDoc(collection(db, 'notifications'), {
@@ -12,6 +12,7 @@ export const notificationsService = {
         message,
         groupId: groupId || null,
         groupName: groupName || '',
+        ...(currency ? { currency } : {}),
         read: false,
         createdDate: new Date()
       });

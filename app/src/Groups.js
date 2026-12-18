@@ -2,9 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { notify, toast } from './Notice';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
+import { db } from './firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { emailService } from './emailService';
 import { getExpenseShares, computeGroupTotalBalances } from './splitUtils';
 import { recordSettlement } from './settleUp';
+import { formatMoney, groupCurrency, getCurrency } from './currency';
 import { notificationsService } from './notificationsService';
 import { friendsService } from './friendsService';
 import { FaPencilAlt, FaTrash } from "react-icons/fa";
@@ -13,7 +16,10 @@ import ConfirmDialog from './ConfirmDialog';
 import SettleDialog from './SettleDialog';
 
 const Groups = () => {
-  const { user } = useAuth();
+  const { user, currency } = useAuth();
+  // Amounts in a group are always shown in that group's currency
+  const money = (n, group) => formatMoney(n, groupCurrency(group));
+  const [pendingMember, setPendingMember] = useState(null); // { friend, theirs, ours } when currencies differ
   const [groups, setGroups] = useState([]);
   const [friends, setFriends] = useState([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -93,7 +99,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setLoading(true);
     try {
       await groupsService.createGroup(
-        { name: groupName, description: groupDescription },
+        { name: groupName, description: groupDescription, currency },
         user.uid,
         {
           displayName: user.displayName,
@@ -137,9 +143,29 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
     setSearchResults(results);
   };
 
+  // Adding someone who uses a different currency: ask first, since this group's amounts
+  // stay in the group's currency for everyone.
   const handleAddMemberToGroup = async (friendData) => {
     const friend = friendData.senderId === user.uid ? friendData.receiverData : friendData.senderData;
-    
+    const group = groups.find((g) => g.id === selectedGroupId);
+    setLoading(true);
+    let theirs = null;
+    try {
+      const snap = await getDoc(doc(db, 'users', friend.uid));
+      theirs = snap.exists() ? snap.data().currency : null;
+    } catch (error) {
+      console.error('Could not read member currency:', error);
+    }
+    setLoading(false);
+    const ours = groupCurrency(group);
+    if (theirs && getCurrency(theirs).code === theirs && theirs !== ours) {
+      setPendingMember({ friend, theirs, ours, group });
+      return;
+    }
+    await addMember(friend);
+  };
+
+  const addMember = async (friend) => {
     setLoading(true);
     try {
       await groupsService.addMemberToGroup(selectedGroupId, {
@@ -329,7 +355,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
 
         // Tell everyone involved (except the person who added it)
         const who = user.displayName || user.email;
-        const total = `$${newExpense.amount.toFixed(2)}`;
+        const total = money(newExpense.amount, group);
         const shares = getExpenseShares(newExpense, group.members);
         const recipients = new Set([payer.uid, ...shares.map((x) => x.member.uid)]);
         recipients.delete(user.uid);
@@ -337,11 +363,12 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           const mine = shares.find((x) => x.member.uid === uid);
           let message = `${who} added "${newExpense.title}" (${total}) in "${group.name}".`;
           if (uid === payer.uid) message += ' Paid by you.';
-          if (mine && uid !== payer.uid) message += ` Your share: $${mine.share.toFixed(2)}.`;
+          if (mine && uid !== payer.uid) message += ` Your share: ${money(mine.share, group)}.`;
           notificationsService.create(uid, {
             type: 'expense',
             groupId: group.id,
             groupName: group.name,
+            currency: groupCurrency(group),
             message
           });
         });
@@ -441,7 +468,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           type: 'reminder',
           groupId: group.id,
           groupName: group.name,
-          message: `${sentBy.displayName} sent a reminder: you owe $${total.toFixed(2)} in "${group.name}".`
+          message: `${sentBy.displayName} sent a reminder: you owe ${money(total, group)} in "${group.name}".`
         });
         return emailService.sendReminder({ group, debtor, debts, sentBy });
       }));
@@ -486,6 +513,19 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           onCancel={() => setPendingDelete(null)}
         />
       )}
+      {pendingMember && (
+        <ConfirmDialog
+          title="Different currency"
+          confirmLabel="Add anyway"
+          message={`${pendingMember.friend.displayName} uses ${getCurrency(pendingMember.theirs).symbol} ${pendingMember.theirs}, but "${pendingMember.group?.name}" is in ${getCurrency(pendingMember.ours).symbol} ${pendingMember.ours}. All expenses and payments in this group will stay in ${pendingMember.ours} for everyone, including ${pendingMember.friend.displayName}.`}
+          busy={loading}
+          onConfirm={async () => {
+            await addMember(pendingMember.friend);
+            setPendingMember(null);
+          }}
+          onCancel={() => setPendingMember(null)}
+        />
+      )}
       {pendingReminder && (
         <ConfirmDialog
           title="Send reminders?"
@@ -505,6 +545,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
           from={settleTarget.from}
           to={settleTarget.to}
           maxAmount={settleTarget.amount}
+          currency={groupCurrency(settleTarget.group)}
           busy={loading}
           onConfirm={handleRecordSettlement}
           onCancel={() => setSettleTarget(null)}
@@ -620,13 +661,13 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                         <div className="groups-card-row-meta">
                           <span className={`groups-card-balance ${myNetRounded > 0 ? 'positive' : myNetRounded < 0 ? 'negative' : 'settled'}`}>
                             {myNetRounded > 0
-                              ? `You're owed $${myNetRounded.toFixed(2)}`
+                              ? `You're owed ${money(myNetRounded, group)}`
                               : myNetRounded < 0
-                                ? `You owe $${Math.abs(myNetRounded).toFixed(2)}`
+                                ? `You owe ${money(Math.abs(myNetRounded), group)}`
                                 : 'Settled up'}
                           </span>
                           <span className="groups-card-sub">
-                            ${Number(group.totalAmount || 0).toFixed(2)} total · {group.members.length} member{group.members.length === 1 ? '' : 's'}
+                            {money(group.totalAmount || 0, group)} total · {group.members.length} member{group.members.length === 1 ? '' : 's'}
                           </span>
                         </div>
                       </div>
@@ -737,7 +778,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                               />
                             </div>
                             <div className="gf-field gf-amount">
-                              <label className="gf-label">Amount (USD)</label>
+                              <label className="gf-label">Amount ({groupCurrency(group)})</label>
                               <input
                                 className="gf-control"
                                 type="number"
@@ -846,9 +887,9 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   {member.email}
                                 </div>
                                 <div style={{ fontSize: '11px', marginTop: '0.25rem' }}>
-                                  <span style={{ color: 'var(--positive)' }}>Paid: ${totals[member.uid]?.paid.toFixed(2) || '0.00'}</span> • 
+                                  <span style={{ color: 'var(--positive)' }}>Paid: {money(totals[member.uid]?.paid || 0, group)}</span> • 
                                   <span style={{ color: Math.max(0, (totals[member.uid]?.owed || 0) - (totals[member.uid]?.paid || 0)) > 0 ? 'var(--negative)' : 'var(--positive)' }}>
-                                    Owes: ${Math.max(0, (totals[member.uid]?.owed || 0) - (totals[member.uid]?.paid || 0)).toFixed(2)}
+                                    Owes: {money(Math.max(0, (totals[member.uid]?.owed || 0) - (totals[member.uid]?.paid || 0)), group)}
                                   </span>
                                 </div>
                               </div>
@@ -920,7 +961,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
       >
         {/* Amount bottom-left */}
         <div style={{ fontWeight: '600', color: 'var(--text)' }}>
-          ${Number(expense.amount).toFixed(2)}
+          {money(expense.amount, group)}
         </div>
 
         {/* Icons bottom-right */}
@@ -996,7 +1037,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                   <div className="groups-balance-line">
                                     <strong>{balance.from.displayName}</strong> owes <strong>{balance.to.displayName}</strong>
                                   </div>
-                                  <div className="groups-balance-amt num">${balance.amount.toFixed(2)}</div>
+                                  <div className="groups-balance-amt num">{money(balance.amount, group)}</div>
                                   {involved && (
                                     <button
                                       className="groups-settle-btn"
@@ -1037,7 +1078,7 @@ const unsubscribeGroups = groupsService.getUserGroups(user.uid, (groupsData) => 
                                     {st.method ? ` · via ${st.method}` : ''}
                                   </div>
                                 </div>
-                                <div className="groups-payment-amt num">${Number(st.amount).toFixed(2)}</div>
+                                <div className="groups-payment-amt num">{money(st.amount, group)}</div>
                                 {!locked && st.recordedBy === user.uid && (
                                   <button
                                     className="groups-payment-undo"

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { notificationsService } from './notificationsService';
+import { getCurrency } from './currency';
 import './NotificationBell.css';
 
 const timeAgo = (n) => {
@@ -15,7 +16,6 @@ const timeAgo = (n) => {
 
 const TYPE_ICON = {
   payment: '⇄',
-  expense: '$',
   'member-added': '+',
   reminder: '!',
 };
@@ -66,7 +66,7 @@ const NotificationBell = () => {
             <ul className="nb-list">
               {items.map((n) => (
                 <li key={n.id} className={`nb-item ${n.read ? '' : 'unread'}`} onClick={() => !n.read && notificationsService.markRead(n.id)}>
-                  <div className={`nb-icon ${n.type || ''}`} aria-hidden>{TYPE_ICON[n.type] || '•'}</div>
+                  <div className={`nb-icon ${n.type || ''}`} aria-hidden>{n.type === 'expense' ? getCurrency(n.currency).symbol : (TYPE_ICON[n.type] || '•')}</div>
                   <div className="nb-text">
                     <div className="nb-msg">{n.message}</div>
                     <div className="nb-meta">{n.groupName ? `${n.groupName} · ` : ''}{timeAgo(n)}</div>

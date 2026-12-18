@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { groupsService } from './groupsService';
+import { formatMoney, groupCurrency, getCurrency } from './currency';
 import { getExpenseShares } from './splitUtils';
 import './Activity.css';
 
 const ms = (d) => (d?.seconds ? d.seconds * 1000 : new Date(d).getTime() || 0);
-const money = (n) => Math.abs(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const when = (d) => new Date(ms(d)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 // Activity = a ledger of every expense and payment in all of your groups,
@@ -14,6 +14,7 @@ const buildEntries = (groups, uid) => {
   const out = [];
   groups.forEach((group) => {
     const members = group.members || [];
+    const cur = groupCurrency(group);
     (group.expenses || []).forEach((e) => {
       const total = Number(e.amount) || 0;
       const payer = e.addedBy || {};
@@ -24,7 +25,7 @@ const buildEntries = (groups, uid) => {
       else effect = -myShare;
       out.push({
         id: `e-${group.id}-${e.id}`, kind: 'expense', time: ms(e.createdDate), group: group.name,
-        title: e.title, who: payer.uid === uid ? 'You' : (payer.displayName || 'Someone'), total, effect,
+        title: e.title, who: payer.uid === uid ? 'You' : (payer.displayName || 'Someone'), total, effect, cur,
       });
     });
     (group.settlements || []).forEach((s) => {
@@ -35,7 +36,7 @@ const buildEntries = (groups, uid) => {
       out.push({
         id: `s-${group.id}-${s.id}`, kind: 'payment', time: ms(s.createdDate), group: group.name,
         from: s.from?.uid === uid ? 'You' : s.from?.displayName, to: s.to?.uid === uid ? 'you' : s.to?.displayName,
-        method: s.method, total, effect, involved: s.from?.uid === uid || s.to?.uid === uid,
+        method: s.method, total, effect, cur, involved: s.from?.uid === uid || s.to?.uid === uid,
       });
     });
   });
@@ -61,12 +62,12 @@ const Activity = () => {
     <ul className="act-list">
       {entries.map((n) => (
         <li key={n.id} className="act-item">
-          <div className={`act-icon ${n.kind}`} aria-hidden>{n.kind === 'expense' ? '$' : '⇄'}</div>
+          <div className={`act-icon ${n.kind}`} aria-hidden>{n.kind === 'expense' ? getCurrency(n.cur).symbol : '⇄'}</div>
           <div className="act-body">
             <div className="act-msg">
               {n.kind === 'expense'
-                ? <><strong>{n.who}</strong> paid {money(n.total)} for <strong>{n.title}</strong></>
-                : <><strong>{n.from}</strong> paid <strong>{n.to}</strong> {money(n.total)}</>}
+                ? <><strong>{n.who}</strong> paid {formatMoney(n.total, n.cur)} for <strong>{n.title}</strong></>
+                : <><strong>{n.from}</strong> paid <strong>{n.to}</strong> {formatMoney(n.total, n.cur)}</>}
             </div>
             <div className="act-meta">{n.group} · {when(n.time)}{n.method ? ` · via ${n.method}` : ''}</div>
           </div>
@@ -76,7 +77,7 @@ const Activity = () => {
                 <div className="act-effect-label">
                   {n.kind === 'expense' ? (n.effect > 0 ? 'you lent' : 'you owe') : (n.effect > 0 ? 'you paid' : 'you received')}
                 </div>
-                <div className="act-effect-amt num">{money(n.effect)}</div>
+                <div className="act-effect-amt num">{formatMoney(Math.abs(n.effect), n.cur)}</div>
               </>
             )}
           </div>

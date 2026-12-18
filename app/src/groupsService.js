@@ -9,6 +9,7 @@ export const groupsService = {
       const docRef = await addDoc(groupsRef, {
         name: groupData.name,
         description: groupData.description || '',
+        currency: groupData.currency || 'USD',
         createdBy: creatorId,
         creatorInfo: {
           uid: creatorId,

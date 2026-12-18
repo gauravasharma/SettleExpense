@@ -5,11 +5,12 @@ import { friendsService } from './friendsService';
 import { groupsService } from './groupsService';
 import { getExpenseShares, computeGroupTotalBalances } from './splitUtils';
 import { recordSettlement } from './settleUp';
+import { formatMoney, groupCurrency } from './currency';
 import SettleDialog from './SettleDialog';
 import './Friends.css';
 
 const Friends = () => {
-  const { user } = useAuth();
+  const { user, currency } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [friends, setFriends] = useState([]);
@@ -110,7 +111,7 @@ const Friends = () => {
     }
   };
 
-  const fmt = (n) => Math.abs(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  const fmt = (n, code) => formatMoney(Math.abs(n), code);
   const timeOf = (d) => (d?.seconds ? d.seconds * 1000 : new Date(d).getTime() || 0);
   const ago = (t) => {
     const days = Math.floor((Date.now() - t) / 86400000);
@@ -136,11 +137,12 @@ const Friends = () => {
     const info = {};
     friends.forEach((f) => {
       const data = f.senderId === user.uid ? f.receiverData : f.senderData;
-      info[data.uid] = { id: f.id, data, amount: 0, groups: [], groupCount: 0, shared: 0, last: 0, oldest: Infinity };
+      info[data.uid] = { id: f.id, data, byCur: {}, groups: [], groupCount: 0, shared: 0, last: 0, oldest: Infinity };
     });
     groups.forEach((group) => {
       const members = group.members || [];
       if (!members.some((m) => m.uid === user.uid)) return;
+      const cur = groupCurrency(group);
       const pairs = computeGroupTotalBalances(group);
       const involves = (e, uid) => e.addedBy?.uid === uid || getExpenseShares(e, members).some((x) => x.member.uid === uid);
       Object.values(info).forEach((p) => {
@@ -160,24 +162,52 @@ const Friends = () => {
           if (ids.includes(user.uid) && ids.includes(p.data.uid)) p.last = Math.max(p.last, timeOf(st.createdDate));
         });
         if (amt !== 0) {
-          p.groups.push({ group, amount: amt });
-          p.amount += amt;
+          p.groups.push({ group, amount: amt, cur });
+          p.byCur[cur] = (p.byCur[cur] || 0) + amt;
           shared.forEach((e) => { p.oldest = Math.min(p.oldest, timeOf(e.createdDate)); });
         }
       });
     });
-    return Object.values(info).map((p) => ({ ...p, amount: Math.round(p.amount * 100) / 100 }));
+    // Balances are kept per currency and never added across currencies.
+    // `bal` = [[code, amount]] with + meaning they owe you.
+    return Object.values(info).map((p) => ({
+      ...p,
+      bal: Object.entries(p.byCur)
+        .map(([c, a]) => [c, Math.round(a * 100) / 100])
+        .filter(([, a]) => a !== 0)
+    }));
   }, [friends, groups, user]);
 
-  const owesYou = people.filter((p) => p.amount > 0).sort((a, b) => b.amount - a.amount);
-  const youOwe = people.filter((p) => p.amount < 0).sort((a, b) => a.amount - b.amount);
-  const settled = people.filter((p) => p.amount === 0);
-  const totalOwedToYou = owesYou.reduce((a, p) => a + p.amount, 0);
-  const totalYouOwe = youOwe.reduce((a, p) => a + Math.abs(p.amount), 0);
-  const net = totalOwedToYou - totalYouOwe;
+  // Size of a person's balance in one direction; your own currency ranks first.
+  const part = (p, sgn, mine) => p.bal.reduce((s, [c, a]) => (Math.sign(a) === sgn && (c === currency) === mine ? s + Math.abs(a) : s), 0);
+  const bySize = (sgn) => (a, b) => (part(b, sgn, true) - part(a, sgn, true)) || (part(b, sgn, false) - part(a, sgn, false));
+  const owesYou = people.filter((p) => p.bal.some(([, a]) => a > 0)).sort(bySize(1));
+  const youOwe = people.filter((p) => p.bal.some(([, a]) => a < 0)).sort(bySize(-1));
+  const settled = people.filter((p) => p.bal.length === 0);
+  const sumBy = (list, sgn) => {
+    const out = {};
+    list.forEach((p) => p.bal.forEach(([c, a]) => { if (Math.sign(a) === sgn) out[c] = (out[c] || 0) + Math.abs(a); }));
+    return out;
+  };
+  const totalOwedToYou = sumBy(owesYou, 1);
+  const totalYouOwe = sumBy(youOwe, -1);
+  const net = {};
+  [...Object.keys(totalOwedToYou), ...Object.keys(totalYouOwe)].forEach((c) => {
+    net[c] = Math.round(((totalOwedToYou[c] || 0) - (totalYouOwe[c] || 0)) * 100) / 100;
+  });
   const hasBalance = owesYou.length + youOwe.length > 0;
+  // [[code, amount]] for a totals tile; shows a zero in your currency when empty
+  const lines = (map) => {
+    const list = Object.entries(map).filter(([, a]) => a !== 0)
+      .sort(([a], [b]) => (a === currency ? -1 : b === currency ? 1 : a.localeCompare(b)));
+    return list.length ? list : [[currency, 0]];
+  };
+  const tone = (list) => (list.every(([, a]) => a > 0) ? 'positive' : list.every(([, a]) => a < 0) ? 'negative' : '');
 
-  const defaultTab = hasBalance ? (totalOwedToYou >= totalYouOwe ? 'owes' : 'owe') : 'all';
+  const mine = (m) => m[currency] || 0;
+  const defaultTab = hasBalance
+    ? (owesYou.length && (!youOwe.length || mine(totalOwedToYou) >= mine(totalYouOwe)) ? 'owes' : 'owe')
+    : 'all';
   const tab = tabSel || defaultTab;
   const byName = (a, b) => (a.data.displayName || '').localeCompare(b.data.displayName || '');
   const lists = { owes: owesYou, owe: youOwe, all: [...owesYou, ...youOwe, ...[...settled].sort(byName)] };
@@ -221,18 +251,22 @@ const Friends = () => {
       p.shared > 0 ? `${p.shared} ${p.shared === 1 ? 'expense' : 'expenses'}` : null,
       p.last ? ago(p.last) : null
     ].filter(Boolean).join(' \u00b7 ');
-    const tag = p.amount !== 0 && p.oldest !== Infinity ? `Unpaid for ${span(p.oldest)}` : null;
+    const tag = p.bal.length > 0 && p.oldest !== Infinity ? `Unpaid for ${span(p.oldest)}` : null;
     return (
       <li key={p.id} className="fr-row-wrap">
         <div className="fr-row" onClick={() => p.groups.length > 0 && setExpandedUid(open ? null : p.data.uid)}>
           <Person person={p.data} sub={sub} tag={tag} />
-          {p.amount === 0 ? (
+          {p.bal.length === 0 ? (
             <span className="fr-badge settled">Settled up</span>
           ) : (
             <div className="fr-right">
-              <div className={`fr-balance ${p.amount > 0 ? 'positive' : 'negative'}`}>
-                <div className="fr-balance-label">{p.amount > 0 ? 'Owes you' : 'You owe'}</div>
-                <div className="fr-balance-amount num">{fmt(p.amount)}</div>
+              <div className="fr-balances">
+                {p.bal.map(([c, a]) => (
+                  <div key={c} className={`fr-balance ${a > 0 ? 'positive' : 'negative'}`}>
+                    <div className="fr-balance-label">{a > 0 ? 'Owes you' : 'You owe'}</div>
+                    <div className="fr-balance-amount num">{fmt(a, c)}</div>
+                  </div>
+                ))}
               </div>
               <button className="fr-settle-btn" onClick={(e) => { e.stopPropagation(); handleSettleClick(p); }}>Settle up</button>
             </div>
@@ -243,7 +277,7 @@ const Friends = () => {
             {p.groups.map((g) => (
               <li key={g.group.id} className="fr-breakdown-row">
                 <span className="fr-breakdown-name">{g.group.name}</span>
-                <span className={`fr-breakdown-amt num ${g.amount > 0 ? 'positive' : 'negative'}`}>{g.amount > 0 ? '+' : '\u2212'}{fmt(g.amount)}</span>
+                <span className={`fr-breakdown-amt num ${g.amount > 0 ? 'positive' : 'negative'}`}>{g.amount > 0 ? '+' : '\u2212'}{fmt(g.amount, g.cur)}</span>
                 <button className="fr-settle-btn fr-settle-sm" onClick={() => openSettle(p, g)}>Settle</button>
               </li>
             ))}
@@ -276,6 +310,7 @@ const Friends = () => {
           from={settleTarget.from}
           to={settleTarget.to}
           maxAmount={settleTarget.amount}
+          currency={groupCurrency(settleTarget.group)}
           busy={loading}
           onConfirm={handleRecord}
           onCancel={() => setSettleTarget(null)}
@@ -290,18 +325,22 @@ const Friends = () => {
           <div className="fr-summary">
             <div className="fr-stat">
               <div className="fr-stat-label">You are owed</div>
-              <div className={`fr-stat-value num ${totalOwedToYou > 0 ? 'positive' : ''}`}>{fmt(totalOwedToYou)}</div>
+              <div className={`fr-stat-value num ${owesYou.length ? 'positive' : ''}`}>
+                {lines(totalOwedToYou).map(([c, a]) => <div key={c}>{fmt(a, c)}</div>)}
+              </div>
               {owesYou.length > 0 && <div className="fr-stat-sub">from {owesYou.length} {owesYou.length === 1 ? 'friend' : 'friends'}</div>}
             </div>
             <div className="fr-stat">
               <div className="fr-stat-label">You owe</div>
-              <div className={`fr-stat-value num ${totalYouOwe > 0 ? 'negative' : ''}`}>{fmt(totalYouOwe)}</div>
+              <div className={`fr-stat-value num ${youOwe.length ? 'negative' : ''}`}>
+                {lines(totalYouOwe).map(([c, a]) => <div key={c}>{fmt(a, c)}</div>)}
+              </div>
               {youOwe.length > 0 && <div className="fr-stat-sub">to {youOwe.length} {youOwe.length === 1 ? 'friend' : 'friends'}</div>}
             </div>
             <div className="fr-stat">
               <div className="fr-stat-label">Net balance</div>
-              <div className={`fr-stat-value num ${net > 0 ? 'positive' : net < 0 ? 'negative' : ''}`}>
-                {net < 0 ? '-' : net > 0 ? '+' : ''}{fmt(net)}
+              <div className={`fr-stat-value num ${tone(lines(net))}`}>
+                {lines(net).map(([c, a]) => <div key={c}>{a < 0 ? '-' : a > 0 ? '+' : ''}{fmt(a, c)}</div>)}
               </div>
               {hasBalance && <div className="fr-stat-sub">{owesYou.length + youOwe.length} unsettled</div>}
             </div>
