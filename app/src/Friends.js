@@ -5,7 +5,7 @@ import { friendsService } from './friendsService';
 import { groupsService } from './groupsService';
 import { getExpenseShares, computeGroupTotalBalances } from './splitUtils';
 import { recordSettlement } from './settleUp';
-import { formatMoney, groupCurrency } from './currency';
+import { formatMoney, groupCurrency, getCurrency } from './currency';
 import SettleDialog from './SettleDialog';
 import Flag from './Flag';
 import { db } from './firebase';
@@ -62,7 +62,8 @@ const Friends = () => {
 
   const allUsersRef = useRef(null);
 
-  // Live search: match name or email as the user types
+  // Live search: match name or email as the user types. Only people in your country
+  // (same currency) are suggested; anyone else needs their exact email address.
   useEffect(() => {
     const term = searchQuery.trim().toLowerCase();
     if (!term) {
@@ -89,6 +90,7 @@ const Friends = () => {
             if (isFriend) return false;
             const name = (u.displayName || '').toLowerCase();
             const email = (u.email || '').toLowerCase();
+            if (getCurrency(u.currency).code !== currency) return email === term;
             return name.includes(term) || email.includes(term);
           })
           .sort((x, y) => {
@@ -107,7 +109,7 @@ const Friends = () => {
     }, 200);
 
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [searchQuery, friends, user]);
+  }, [searchQuery, friends, user, currency]);
 
   const handleAddFriend = async (friendData) => {
     setLoading(true);
@@ -416,7 +418,16 @@ const Friends = () => {
           <div className="fr-hint">Searching...</div>
         )}
         {searchQuery.trim() && !searching && searchResults.length === 0 && (
-          <div className="fr-hint">No matching people. They need to sign in to SettleExpense once before they can be found.</div>
+          <div className="fr-hint">
+            {searchQuery.includes('@')
+              ? 'No one with that email yet. They need to sign in to SettleExpense once before they can be found.'
+              : `No matching people in ${getCurrency(currency).country}. To add someone in another country, type their full email address.`}
+          </div>
+        )}
+        {!searchQuery.trim() && (
+          <div className="fr-hint">
+            Search shows people in {getCurrency(currency).country}. To add someone in another country, type their full email address.
+          </div>
         )}
 
         {searchResults.length > 0 && (
